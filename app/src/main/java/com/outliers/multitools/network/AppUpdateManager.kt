@@ -40,13 +40,6 @@ data class ReleaseUpdateInfo(
     val apkSizeBytes: Long = 0L
 )
 
-sealed interface UpdateGateState {
-    data object Checking : UpdateGateState
-    data object UpToDate : UpdateGateState
-    data class UpdateRequired(val info: ReleaseUpdateInfo) : UpdateGateState
-    data class CheckFailed(val message: String) : UpdateGateState
-}
-
 object AppUpdateManager {
 
     private const val GITHUB_OWNER = "darzanmods-commits"
@@ -129,7 +122,7 @@ object AppUpdateManager {
         return "https://github.com/$GITHUB_OWNER/$GITHUB_REPO/releases/tag/$tag"
     }
 
-    fun getPersistedLockIfAny(context: Context): UpdateGateState.UpdateRequired? {
+    fun getPersistedLockIfAny(context: Context): ReleaseUpdateInfo? {
         val localVersion = normalizeVersion(BuildConfig.VERSION_NAME)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val savedVersion = prefs.getString(KEY_LOCKED_VERSION, null)
@@ -137,24 +130,26 @@ object AppUpdateManager {
         if (!savedVersion.isNullOrBlank() && !savedTag.isNullOrBlank() &&
             compareVersions(savedVersion, localVersion) > 0
         ) {
-            return UpdateGateState.UpdateRequired(
-                ReleaseUpdateInfo(
-                    latestVersion = savedVersion,
-                    latestTag = savedTag,
-                    currentVersion = localVersion,
-                    apkDownloadUrl = prefs.getString(KEY_LOCKED_APK_URL, null)
-                        ?: buildDeterministicApkUrl(savedTag),
-                    releasePageUrl = prefs.getString(KEY_LOCKED_PAGE_URL, null)
-                        ?: buildReleasePageUrl(savedTag),
-                    releaseNotes = prefs.getString(KEY_LOCKED_NOTES, "").orEmpty(),
-                    apkSizeBytes = prefs.getLong(KEY_LOCKED_SIZE, 0L)
-                )
+            return ReleaseUpdateInfo(
+                latestVersion = savedVersion,
+                latestTag = savedTag,
+                currentVersion = localVersion,
+                apkDownloadUrl = prefs.getString(KEY_LOCKED_APK_URL, null)
+                    ?: buildDeterministicApkUrl(savedTag),
+                releasePageUrl = prefs.getString(KEY_LOCKED_PAGE_URL, null)
+                    ?: buildReleasePageUrl(savedTag),
+                releaseNotes = prefs.getString(KEY_LOCKED_NOTES, "").orEmpty(),
+                apkSizeBytes = prefs.getLong(KEY_LOCKED_SIZE, 0L)
             )
         }
         return null
     }
 
-    suspend fun checkForUpdate(context: Context): UpdateGateState = withContext(Dispatchers.IO) {
+    /**
+     * Silently checks GitHub Releases in the background.
+     * Returns non-null [ReleaseUpdateInfo] ONLY when a newer version than [BuildConfig.VERSION_NAME] exists.
+     */
+    suspend fun checkForUpdate(context: Context): ReleaseUpdateInfo? = withContext(Dispatchers.IO) {
         val localVersion = normalizeVersion(BuildConfig.VERSION_NAME)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -178,9 +173,8 @@ object AppUpdateManager {
                     prefs.edit().putString(KEY_NOTIFIED_TAG, remoteCandidate.latestTag).apply()
                 }
 
-                return@withContext UpdateGateState.UpdateRequired(remoteCandidate)
+                return@withContext remoteCandidate
             } else {
-                // App is on the latest (or newer) build — clear any prior lock and old APK cache
                 prefs.edit()
                     .remove(KEY_LOCKED_VERSION)
                     .remove(KEY_LOCKED_TAG)
@@ -190,33 +184,12 @@ object AppUpdateManager {
                     .remove(KEY_LOCKED_SIZE)
                     .apply()
                 cleanupOldApks(context)
-                return@withContext UpdateGateState.UpToDate
+                return@withContext null
             }
         }
 
-        // Network unavailable — enforce persisted lock if a newer version was already discovered
-        val savedVersion = prefs.getString(KEY_LOCKED_VERSION, null)
-        val savedTag = prefs.getString(KEY_LOCKED_TAG, null)
-        if (!savedVersion.isNullOrBlank() && !savedTag.isNullOrBlank() &&
-            compareVersions(savedVersion, localVersion) > 0
-        ) {
-            val savedInfo = ReleaseUpdateInfo(
-                latestVersion = savedVersion,
-                latestTag = savedTag,
-                currentVersion = localVersion,
-                apkDownloadUrl = prefs.getString(KEY_LOCKED_APK_URL, null)
-                    ?: buildDeterministicApkUrl(savedTag),
-                releasePageUrl = prefs.getString(KEY_LOCKED_PAGE_URL, null)
-                    ?: buildReleasePageUrl(savedTag),
-                releaseNotes = prefs.getString(KEY_LOCKED_NOTES, "").orEmpty(),
-                apkSizeBytes = prefs.getLong(KEY_LOCKED_SIZE, 0L)
-            )
-            return@withContext UpdateGateState.UpdateRequired(savedInfo)
-        }
-
-        UpdateGateState.CheckFailed(
-            "Tidak dapat memeriksa pembaruan aplikasi. Pastikan koneksi internet aktif lalu coba lagi."
-        )
+        // Offline fallback: enforce persisted update lock if a newer version was already discovered
+        getPersistedLockIfAny(context)
     }
 
     private fun fetchViaReleasesApi(localVersion: String): ReleaseUpdateInfo? {
@@ -343,7 +316,7 @@ object AppUpdateManager {
                     .replace("`", "")
             }
             .filter { it.isNotBlank() }
-            .take(5)
+            .take(4)
             .joinToString("\n")
     }
 
@@ -428,7 +401,6 @@ object AppUpdateManager {
                     onProgress(finalLen, finalLen)
                 }
 
-                // Best-effort mirror into user's public Downloads folder for convenience
                 mirrorApkToDownloads(context, targetFile, "MultiTools-${info.latestTag}.apk")
 
                 targetFile

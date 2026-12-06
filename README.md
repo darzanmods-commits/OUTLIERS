@@ -14,8 +14,8 @@ Aplikasi **Native Android (Kotlin + Jetpack Compose)** dengan arsitektur visual 
 
 ### Build APK (GitHub Actions)
 Setiap *push* atau *manual trigger* pada tab **Actions -> Build Native Android APK** otomatis menghasilkan:
-- `MultiTools-Release-Signed-APK` (`MultiTools-v1.3.1-Release-Signed.apk` — siap pasang langsung di Android)
-- `MultiTools-Debug-APK` (`MultiTools-v1.3.1-Debug.apk`)
+- `MultiTools-Release-Signed-APK` (`MultiTools-v1.3.2-Release-Signed.apk` — siap pasang langsung di Android)
+- `MultiTools-Debug-APK` (`MultiTools-v1.3.2-Debug.apk`)
 
 ### Spesifikasi Teknis
 - **Developer**: Ravvion

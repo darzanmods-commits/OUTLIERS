@@ -245,4 +245,4 @@ jobs:
             "dist-apk/MultiTools-${TAG}-Debug.apk" \
             --target "${{ github.sha }}" \
             --title "Multi Tools ${TAG} (Native Android)" \
-            --notes "Multi Tools ${TAG} by Ravvion: Instant startup (removed splash screen overlay) + mandatory in-app update notification & version lock gate."
+            --notes "Multi Tools ${TAG} by Ravvion: Fixed update check loop — enters app smoothly, blurs background, and shows centered mandatory update pop-up."
