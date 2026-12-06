@@ -91,10 +91,3 @@ jobs:
             --title "Multi Tools v1.0.0 (Native Android)" \
             --notes "Direct APK download for Multi Tools v1.0.0 (Signed Release & Debug)."
 
-      - name: Commit Signed APK to Branch for Direct Workspace Delivery
-        if: github.event_name == 'push'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f releases/MultiTools-v1.0.0.apk
-          git diff --cached --quiet || (git commit -m "chore(release): attach signed MultiTools-v1.0.0.apk [skip ci]" && git push origin "HEAD:${{ github.ref_name }}")
