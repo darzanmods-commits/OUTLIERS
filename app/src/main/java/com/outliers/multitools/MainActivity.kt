@@ -29,12 +29,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import coil.Coil
+import coil.request.ImageRequest
 import com.outliers.multitools.data.Division
 import com.outliers.multitools.data.ToolDefinition
 import com.outliers.multitools.data.ToolsRepository
 import com.outliers.multitools.network.MultiToolsGateway
 import com.outliers.multitools.ui.components.DEV_BANNER_VIDEO_URL
-import com.outliers.multitools.ui.components.DEV_PROFILE_VIDEO_URL
+import com.outliers.multitools.ui.components.DEV_PROFILE_IMAGE_URL
 import com.outliers.multitools.ui.components.DeveloperProfileModal
 import com.outliers.multitools.ui.components.IgnitionSplashOverlay
 import com.outliers.multitools.ui.screens.HomeScreen
@@ -63,10 +65,18 @@ private fun MultiToolsRoot() {
     var activeToolId by rememberSaveable { mutableStateOf<String?>(null) }
     var devModalOpen by rememberSaveable { mutableStateOf(false) }
 
-    // Pre-cache Ravvion profile & banner MP4 videos silently in the background
+    // Pre-cache Ravvion banner MP4 & profile PNG silently in the background
     LaunchedEffect(Unit) {
         launch { MultiToolsGateway.getOrCacheVideo(context, DEV_BANNER_VIDEO_URL) }
-        launch { MultiToolsGateway.getOrCacheVideo(context, DEV_PROFILE_VIDEO_URL) }
+        Coil.imageLoader(context).enqueue(
+            ImageRequest.Builder(context)
+                .data(DEV_PROFILE_IMAGE_URL)
+                .addHeader(
+                    "User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/125.0.0.0 Mobile Safari/537.36"
+                )
+                .build()
+        )
     }
 
     val activeTool: ToolDefinition? = remember(activeToolId) {

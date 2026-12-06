@@ -2,6 +2,7 @@ package com.outliers.multitools.ui.components
 
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.view.Surface
 import android.view.TextureView
@@ -29,30 +30,35 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -62,16 +68,21 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.outliers.multitools.BuildConfig
 import com.outliers.multitools.network.MultiToolsGateway
 import com.outliers.multitools.ui.theme.LocalEraPalette
 import com.outliers.multitools.ui.theme.mangaPanel
 import com.outliers.multitools.ui.theme.rememberChamferShape
 import com.outliers.multitools.ui.theme.tactileMangaClick
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 const val DEV_NAME = "Ravvion"
-const val DEV_PROFILE_VIDEO_URL = "https://files.catbox.moe/w5111v.mp4"
+const val DEV_BIO = "Thank you for your support!"
+const val DEV_PROFILE_IMAGE_URL = "https://files.catbox.moe/7y49s3.png"
 const val DEV_BANNER_VIDEO_URL = "https://files.catbox.moe/hxm25d.mp4"
 
 @Composable
@@ -84,6 +95,20 @@ fun DeveloperProfileModal(
     }
 
     val palette = LocalEraPalette.current
+    val context = LocalContext.current
+
+    var bannerSoundOn by remember { mutableStateOf(true) }
+    var bannerAspect by remember { mutableFloatStateOf(16f / 9f) }
+
+    LaunchedEffect(Unit) {
+        val file = MultiToolsGateway.getOrCacheVideo(context, DEV_BANNER_VIDEO_URL)
+        if (file != null && file.exists()) {
+            val detected = withContext(Dispatchers.IO) { extractVideoAspectRatio(file) }
+            if (detected != null && detected > 0.2f) {
+                bannerAspect = detected.coerceIn(1.0f, 3.5f)
+            }
+        }
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -113,7 +138,8 @@ fun DeveloperProfileModal(
                 ) + fadeIn(tween(180)),
                 exit = scaleOut(targetScale = 0.93f, animationSpec = tween(150)) + fadeOut(tween(140))
             ) {
-                val cardShape = rememberChamferShape(14.dp)
+                val cardCut = 14.dp
+                val cardShape = rememberChamferShape(cardCut)
 
                 Column(
                     modifier = Modifier
@@ -127,143 +153,142 @@ fun DeveloperProfileModal(
                             fillColor = Color(0xF70B0B0B),
                             borderColor = palette.rule,
                             shadowColor = Color.Black,
-                            accentCorner = palette.vermilion,
-                            cutDp = 14.dp,
+                            cutDp = cardCut,
                             shadowOffsetDp = 4.dp
                         )
                         .clip(cardShape)
                 ) {
-                    // ==================== VIDEO BANNER + OVERLAPPING VIDEO AVATAR ====================
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(204.dp)
-                    ) {
-                        // Top 158dp Banner MP4
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(158.dp)
-                                .align(Alignment.TopCenter)
-                        ) {
-                            MutedLoopingVideoBox(
-                                videoUrl = DEV_BANNER_VIDEO_URL,
-                                modifier = Modifier.fillMaxSize()
-                            )
-
-                            // Subtle bottom vignette for crisp separation
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color(0x55000000),
-                                                Color.Transparent,
-                                                Color(0xCC0B0B0B)
-                                            )
-                                        )
-                                    )
-                            )
-
-                            //Vermilion bottom rule under banner
+                    // ==================== VIDEO BANNER + OVERLAPPING PNG AVATAR ====================
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // Banner sized strictly to the exact video aspect ratio + precision red border
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(1.5.dp)
-                                    .align(Alignment.BottomCenter)
-                                    .background(palette.vermilion)
-                            )
-
-                            // Top-left label
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(12.dp)
-                                    .background(Color(0xCC080808))
-                                    .border(1.dp, palette.rule)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .aspectRatio(bannerAspect)
+                                    .drawWithContent {
+                                        drawContent()
+                                        val strokeW = 1.8.dp.toPx()
+                                        val half = strokeW / 2f
+                                        val cutPx = cardCut.toPx().coerceAtMost(size.minDimension * 0.35f)
+                                        val borderPath = Path().apply {
+                                            moveTo(half, half)
+                                            lineTo(size.width - cutPx, half)
+                                            lineTo(size.width - half, cutPx)
+                                            lineTo(size.width - half, size.height - half)
+                                            lineTo(half, size.height - half)
+                                            close()
+                                        }
+                                        drawPath(
+                                            path = borderPath,
+                                            color = palette.vermilion,
+                                            style = Stroke(width = strokeW)
+                                        )
+                                    }
                             ) {
-                                Text(
-                                    text = "DEVELOPER",
-                                    color = palette.ink,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 1.5.sp
+                                LoopingBannerVideoBox(
+                                    videoUrl = DEV_BANNER_VIDEO_URL,
+                                    isMuted = !bannerSoundOn,
+                                    onAspectDetected = { detected ->
+                                        bannerAspect = detected.coerceIn(1.0f, 3.5f)
+                                    },
+                                    modifier = Modifier.fillMaxSize()
                                 )
+
+                                // Top-left label
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(10.dp)
+                                        .background(Color(0xCC080808))
+                                        .border(1.dp, palette.rule)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "DEVELOPER",
+                                        color = palette.ink,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 1.5.sp
+                                    )
+                                }
+
+                                // Top-right Banner Audio On/Off Toggle (replaces X close button)
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(10.dp)
+                                        .size(34.dp)
+                                        .tactileMangaClick(
+                                            fillColor = if (bannerSoundOn) palette.vermilion else Color(0xD90E0E0E),
+                                            borderColor = palette.ink,
+                                            shadowColor = Color.Black,
+                                            cutDp = 6.dp,
+                                            maxOffset = 2.dp,
+                                            onClick = { bannerSoundOn = !bannerSoundOn }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (bannerSoundOn) {
+                                            Icons.AutoMirrored.Outlined.VolumeUp
+                                        } else {
+                                            Icons.AutoMirrored.Outlined.VolumeOff
+                                        },
+                                        contentDescription = "Toggle Banner Sound",
+                                        tint = if (bannerSoundOn) palette.onAccent else palette.ink,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
                             }
 
-                            // Top-right Close button
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(10.dp)
-                                    .size(34.dp)
-                                    .tactileMangaClick(
-                                        fillColor = Color(0xD90E0E0E),
-                                        borderColor = palette.ink,
-                                        shadowColor = Color.Black,
-                                        cutDp = 6.dp,
-                                        maxOffset = 2.dp,
-                                        onClick = onDismiss
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Close",
-                                    tint = palette.ink,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
+                            // Lower overlap zone for the 88dp avatar
+                            Spacer(modifier = Modifier.height(44.dp))
                         }
 
-                        // Overlapping 88dp Profile MP4 Avatar (Left)
+                        // Overlapping 88dp PNG Profile Avatar
                         val avatarShape = rememberChamferShape(10.dp)
+                        val avatarRequest = remember(DEV_PROFILE_IMAGE_URL) {
+                            ImageRequest.Builder(context)
+                                .data(DEV_PROFILE_IMAGE_URL)
+                                .addHeader(
+                                    "User-Agent",
+                                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/125.0.0.0 Mobile Safari/537.36"
+                                )
+                                .crossfade(true)
+                                .build()
+                        }
+
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
                                 .padding(start = 18.dp)
-                                .size(90.dp)
+                                .size(88.dp)
                                 .background(Color(0xFF0B0B0B), avatarShape)
                                 .padding(3.dp)
                                 .border(1.8.dp, palette.vermilion, avatarShape)
                                 .clip(avatarShape)
                         ) {
-                            MutedLoopingVideoBox(
-                                videoUrl = DEV_PROFILE_VIDEO_URL,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-
-                        // Right Stamp Seal
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 18.dp, bottom = 6.dp)
-                                .background(palette.vermilion)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = "創 AUTHOR",
-                                color = palette.onAccent,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.sp
+                            AsyncImage(
+                                model = avatarRequest,
+                                contentDescription = DEV_NAME,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0xFF141414))
                             )
                         }
                     }
 
-                    // ==================== DEVELOPER IDENTITY & APP VERSION ====================
+                    // ==================== DEVELOPER IDENTITY, BIO & SPECS ====================
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = DEV_NAME,
                                 color = palette.ink,
@@ -272,34 +297,33 @@ fun DeveloperProfileModal(
                                 letterSpacing = 1.2.sp
                             )
                             Text(
-                                text = "MULTI TOOLS // ANDROID NATIVE",
+                                text = DEV_BIO,
                                 color = palette.brass,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.2.sp
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
                             )
                         }
 
-                        // Clean 2-Column Info Spec Row (Developer + App Version)
+                        // Clean 2-Column Info Spec Row (Programming Language + App Version)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             SpecCell(
-                                label = "AUTHOR",
-                                value = DEV_NAME,
+                                label = "PROGRAMMING LANGUAGE",
+                                value = "Kotlin",
                                 accent = palette.ink,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1.38f)
                             )
                             SpecCell(
                                 label = "VERSION",
                                 value = "v${BuildConfig.VERSION_NAME}",
                                 accent = palette.vermilion,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(0.82f)
                             )
                         }
 
+                        // Main Close Button at Bottom
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -343,34 +367,40 @@ private fun SpecCell(
         modifier = modifier
             .background(Color(0xFF131313), RectangleShape)
             .border(1.dp, palette.rule)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
             text = label,
             color = palette.muted,
             fontFamily = FontFamily.Monospace,
-            fontSize = 9.sp,
+            fontSize = 8.5.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp
+            letterSpacing = 0.6.sp,
+            maxLines = 1,
+            softWrap = false
         )
         Text(
             text = value,
             color = accent,
             fontFamily = FontFamily.Monospace,
             fontSize = 14.sp,
-            fontWeight = FontWeight.Black
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
 
 /**
- * Hardware-accelerated TextureView MP4 player with local disk caching,
- * silent seamless looping, and exact CENTER_CROP Matrix scaling.
+ * Hardware-accelerated TextureView MP4 Banner player with local disk caching,
+ * live sound mute/unmute toggle, native aspect-ratio detection, and CENTER_CROP Matrix scaling.
  */
 @Composable
-fun MutedLoopingVideoBox(
+fun LoopingBannerVideoBox(
     videoUrl: String,
+    isMuted: Boolean,
+    onAspectDetected: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -385,6 +415,12 @@ fun MutedLoopingVideoBox(
         loadFailed = false
         val file = MultiToolsGateway.getOrCacheVideo(context, videoUrl)
         if (file != null && file.exists()) {
+            val detectedAspect = withContext(Dispatchers.IO) {
+                extractVideoAspectRatio(file)
+            }
+            if (detectedAspect != null && detectedAspect > 0.2f) {
+                onAspectDetected(detectedAspect)
+            }
             cachedFile = file
         } else {
             loadFailed = true
@@ -399,7 +435,13 @@ fun MutedLoopingVideoBox(
         if (readyFile != null) {
             DisposableVideoTexture(
                 videoFile = readyFile,
+                isMuted = isMuted,
                 lifecycleOwner = lifecycleOwner,
+                onVideoDimensions = { vw, vh ->
+                    if (vw > 0 && vh > 0) {
+                        onAspectDetected(vw.toFloat() / vh.toFloat())
+                    }
+                },
                 onReady = { isVideoReady = true },
                 modifier = Modifier.fillMaxSize()
             )
@@ -429,14 +471,43 @@ fun MutedLoopingVideoBox(
     }
 }
 
+private fun extractVideoAspectRatio(file: File): Float? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(file.absolutePath)
+        val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: return null
+        val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: return null
+        val rot = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+        if (w <= 0 || h <= 0) return null
+        if (rot == 90 || rot == 270) h.toFloat() / w.toFloat() else w.toFloat() / h.toFloat()
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
 @Composable
 private fun DisposableVideoTexture(
     videoFile: File,
+    isMuted: Boolean,
     lifecycleOwner: androidx.lifecycle.LifecycleOwner,
+    onVideoDimensions: (Int, Int) -> Unit,
     onReady: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val controller = remember(videoFile.absolutePath) { VideoTextureController(videoFile, onReady) }
+    val controller = remember(videoFile.absolutePath) {
+        VideoTextureController(
+            file = videoFile,
+            initialMuted = isMuted,
+            onVideoDimensions = onVideoDimensions,
+            onReady = onReady
+        )
+    }
+
+    LaunchedEffect(controller, isMuted) {
+        controller.setMuted(isMuted)
+    }
 
     DisposableEffect(lifecycleOwner, controller) {
         val observer = LifecycleEventObserver { _, event ->
@@ -463,12 +534,15 @@ private fun DisposableVideoTexture(
         },
         update = { tv ->
             controller.attach(tv)
+            controller.setMuted(isMuted)
         }
     )
 }
 
 private class VideoTextureController(
     private val file: File,
+    initialMuted: Boolean,
+    private val onVideoDimensions: (Int, Int) -> Unit,
     private val onReady: () -> Unit
 ) {
     private var textureView: TextureView? = null
@@ -477,6 +551,15 @@ private class VideoTextureController(
     private var videoW: Int = 0
     private var videoH: Int = 0
     private var prepared: Boolean = false
+    private var muted: Boolean = initialMuted
+
+    fun setMuted(isMuted: Boolean) {
+        muted = isMuted
+        val vol = if (isMuted) 0f else 1f
+        if (prepared) {
+            runCatching { mediaPlayer?.setVolume(vol, vol) }
+        }
+    }
 
     fun attach(tv: TextureView) {
         if (textureView === tv) return
@@ -513,10 +596,12 @@ private class VideoTextureController(
             mp.setSurface(s)
             mp.setDataSource(file.absolutePath)
             mp.isLooping = true
-            mp.setVolume(0f, 0f)
+            val vol = if (muted) 0f else 1f
+            mp.setVolume(vol, vol)
             mp.setOnVideoSizeChangedListener { _, vw, vh ->
                 videoW = vw
                 videoH = vh
+                onVideoDimensions(vw, vh)
                 val tv = textureView
                 if (tv != null) {
                     applyCenterCrop(tv.width, tv.height)
@@ -527,7 +612,8 @@ private class VideoTextureController(
             mp.setOnPreparedListener { player ->
                 prepared = true
                 player.isLooping = true
-                player.setVolume(0f, 0f)
+                val activeVol = if (muted) 0f else 1f
+                player.setVolume(activeVol, activeVol)
                 val tv = textureView
                 if (tv != null) applyCenterCrop(tv.width, tv.height)
                 player.start()
@@ -562,6 +648,8 @@ private class VideoTextureController(
     fun resume() {
         if (prepared) {
             runCatching {
+                val vol = if (muted) 0f else 1f
+                mediaPlayer?.setVolume(vol, vol)
                 if (mediaPlayer?.isPlaying == false) mediaPlayer?.start()
             }
         }
