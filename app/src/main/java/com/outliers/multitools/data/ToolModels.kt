@@ -32,8 +32,7 @@ enum class Division(
     MEDIA("02", "弐番", "MEDIA"),
     VISUAL("03", "参番", "VISUAL"),
     CODE("04", "肆番", "CODE"),
-    RECON("05", "伍番", "RECON"),
-    RAW("06", "陸番", "RAW")
+    RECON("05", "伍番", "RECON")
 }
 
 enum class OutputKind {
@@ -88,13 +87,6 @@ data class ToolDefinition(
     val variants: List<EngineVariant>,
     val inputs: List<InputSpec>,
     val presets: List<QuickPreset> = emptyList()
-)
-
-data class RawEndpointSample(
-    val tag: String,
-    val label: String,
-    val path: String,
-    val params: Map<String, String>
 )
 
 object ToolsRepository {
@@ -351,11 +343,11 @@ object ToolsRepository {
                 EngineVariant("webss", "WebShot", "/ssweb/webss", mapOf("target" to "url"), directMedia = "image")
             ),
             inputs = listOf(
-                InputSpec("target", "URL / DATA", "https://docs.prexzyapis.com", defaultValue = "https://docs.prexzyapis.com")
+                InputSpec("target", "URL / DATA", "https://github.com", defaultValue = "https://github.com")
             ),
             presets = listOf(
-                QuickPreset("Prexzy Docs", mapOf("target" to "https://docs.prexzyapis.com")),
-                QuickPreset("GitHub", mapOf("target" to "https://github.com"))
+                QuickPreset("GitHub", mapOf("target" to "https://github.com")),
+                QuickPreset("Wikipedia", mapOf("target" to "https://wikipedia.org"))
             )
         ),
         ToolDefinition(
@@ -509,10 +501,10 @@ object ToolsRepository {
                 EngineVariant("yt_txt", "YT Transcript", "/tools/youtube-transcript", mapOf("target" to "url"))
             ),
             inputs = listOf(
-                InputSpec("target", "URL OR DOMAIN", "https://docs.prexzyapis.com", defaultValue = "https://docs.prexzyapis.com")
+                InputSpec("target", "URL OR DOMAIN", "https://github.com", defaultValue = "https://github.com")
             ),
             presets = listOf(
-                QuickPreset("Prexzy URL", mapOf("target" to "https://docs.prexzyapis.com")),
+                QuickPreset("GitHub URL", mapOf("target" to "https://github.com")),
                 QuickPreset("github.com", mapOf("target" to "github.com"))
             )
         ),
@@ -587,18 +579,5 @@ object ToolsRepository {
                 QuickPreset("Jakarta", mapOf("kota" to "Jakarta"))
             )
         )
-    )
-
-    val rawSamples: List<RawEndpointSample> = listOf(
-        RawEndpointSample("AI", "Gemini", "/ai/gemini", mapOf("prompt" to "Halo Shibuya")),
-        RawEndpointSample("AI", "DeepSeek V4", "/ai/deepseek-v4-flash", mapOf("text" to "Explain Kotlin Flow")),
-        RawEndpointSample("AI", "ZImage", "/ai/zimage", mapOf("prompt" to "tokyo midnight motorcycle anime")),
-        RawEndpointSample("TOOLS", "35+ Styles", "/tools/allstyles", mapOf("text" to "Toman")),
-        RawEndpointSample("TOOLS", "JS Run", "/tools/compilejs", mapOf("code" to "console.log(2005)")),
-        RawEndpointSample("TOOLS", "Spoo Short", "/tools/spooMe", mapOf("url" to "https://docs.prexzyapis.com")),
-        RawEndpointSample("RECON", "GitHub", "/stalk/github", mapOf("username" to "torvalds")),
-        RawEndpointSample("SEARCH", "Cuaca", "/search/cuaca", mapOf("kota" to "Bandar Lampung")),
-        RawEndpointSample("ANIME", "Komiku", "/anime/manga-search", mapOf("query" to "Tokyo Revengers")),
-        RawEndpointSample("SPORTS", "Live Bola", "/sports/goallivescore", emptyMap())
     )
 }

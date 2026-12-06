@@ -59,22 +59,22 @@ jobs:
       - name: Prepare Clean Named APKs
         run: |
           mkdir -p dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/MultiTools-v1.1.0-Debug.apk
-          cp app/build/outputs/apk/release/app-release.apk dist-apk/MultiTools-v1.1.0-Release-Signed.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/MultiTools-v1.2.0-Debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist-apk/MultiTools-v1.2.0-Release-Signed.apk
           ls -lh dist-apk/
 
       - name: Upload Signed Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: MultiTools-Release-Signed-APK
-          path: dist-apk/MultiTools-v1.1.0-Release-Signed.apk
+          path: dist-apk/MultiTools-v1.2.0-Release-Signed.apk
           if-no-files-found: error
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: MultiTools-Debug-APK
-          path: dist-apk/MultiTools-v1.1.0-Debug.apk
+          path: dist-apk/MultiTools-v1.2.0-Debug.apk
           if-no-files-found: error
 
       - name: Publish Direct Download GitHub Release
@@ -82,11 +82,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v1.1.0 --yes --cleanup-tag || true
-          gh release create v1.1.0 \
-            dist-apk/MultiTools-v1.1.0-Release-Signed.apk \
-            dist-apk/MultiTools-v1.1.0-Debug.apk \
+          gh release delete v1.2.0 --yes --cleanup-tag || true
+          gh release create v1.2.0 \
+            dist-apk/MultiTools-v1.2.0-Release-Signed.apk \
+            dist-apk/MultiTools-v1.2.0-Debug.apk \
             --target "${{ github.sha }}" \
-            --title "Multi Tools v1.1.0 (Native Android)" \
-            --notes "Multi Tools v1.1.0: Fixed theme counter button alignment (0 -> 1 -> 2 -> 3) & added 2 new Tokyo Revengers themes (Tenjiku Crimson & Bonten Midnight Jade)."
+            --title "Multi Tools v1.2.0 (Native Android)" \
+            --notes "Multi Tools v1.2.0 by Ravvion: Developer profile modal with looping video banner & avatar, Tokyo Revengers gangs wallpaper background, RAW tab removed, and zero upstream provider leaks."
 

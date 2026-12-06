@@ -1,17 +1,14 @@
 package com.outliers.multitools.ui.theme
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -35,7 +32,6 @@ import androidx.compose.ui.unit.dp
 
 @Immutable
 data class EraPalette(
-    val themeIndex: Int,
     val bg: Color,
     val surface: Color,
     val surfaceAlt: Color,
@@ -46,78 +42,21 @@ data class EraPalette(
     val vermilion: Color,
     val brass: Color,
     val onAccent: Color,
-    val isLight: Boolean
+    val isLight: Boolean = false
 )
 
-/** 0: Initial Dark Theme — Toman Sumi Carbon & Vermilion */
 val SumiDarkPalette = EraPalette(
-    themeIndex = 0,
-    bg = Color(0xFF090909),
-    surface = Color(0xFF121212),
-    surfaceAlt = Color(0xFF1A1918),
+    bg = Color(0xCC070707),
+    surface = Color(0xE00D0D0D),
+    surfaceAlt = Color(0xEB171615),
     ink = Color(0xFFF2EFE9),
-    muted = Color(0xFF858075),
-    rule = Color(0xFF2C2A27),
-    hardShadow = Color(0xFF000000),
+    muted = Color(0xFF938E84),
+    rule = Color(0xFF33312E),
+    hardShadow = Color(0xEB000000),
     vermilion = Color(0xFFD91E2A),
     brass = Color(0xFFC9A24B),
     onAccent = Color(0xFFFFF8F6),
     isLight = false
-)
-
-/** 1: Light Theme — Shibuya Manga Print Paper & Deep Ink */
-val MangaLightPalette = EraPalette(
-    themeIndex = 1,
-    bg = Color(0xFFECE8DE),
-    surface = Color(0xFFF7F4EC),
-    surfaceAlt = Color(0xFFE2DDD1),
-    ink = Color(0xFF0E0E0E),
-    muted = Color(0xFF5E5A52),
-    rule = Color(0xFF141414),
-    hardShadow = Color(0xFF141414),
-    vermilion = Color(0xFFC81924),
-    brass = Color(0xFF8F6819),
-    onAccent = Color(0xFFFDFBF7),
-    isLight = true
-)
-
-/** 2: Tenjiku Theme — Yokohama Royal Burgundy & Imperial Gold */
-val TenjikuCrimsonPalette = EraPalette(
-    themeIndex = 2,
-    bg = Color(0xFF12070B),
-    surface = Color(0xFF1C0D13),
-    surfaceAlt = Color(0xFF27121B),
-    ink = Color(0xFFF9EEF2),
-    muted = Color(0xFFA67F8D),
-    rule = Color(0xFF421E2C),
-    hardShadow = Color(0xFF060203),
-    vermilion = Color(0xFFF43F5E),
-    brass = Color(0xFFEAB308),
-    onAccent = Color(0xFFFFF8FA),
-    isLight = false
-)
-
-/** 3: Bonten Theme — Midnight Tokyo Slate & Tattoo Jade */
-val BontenMidnightPalette = EraPalette(
-    themeIndex = 3,
-    bg = Color(0xFF071018),
-    surface = Color(0xFF0E1B26),
-    surfaceAlt = Color(0xFF152636),
-    ink = Color(0xFFEAF4FA),
-    muted = Color(0xFF7B96AD),
-    rule = Color(0xFF21384C),
-    hardShadow = Color(0xFF02060A),
-    vermilion = Color(0xFF14B8A6),
-    brass = Color(0xFF38BDF8),
-    onAccent = Color(0xFF041312),
-    isLight = false
-)
-
-val AllEraPalettes: List<EraPalette> = listOf(
-    SumiDarkPalette,
-    MangaLightPalette,
-    TenjikuCrimsonPalette,
-    BontenMidnightPalette
 )
 
 val LocalEraPalette = staticCompositionLocalOf { SumiDarkPalette }
@@ -156,7 +95,7 @@ fun buildChamferPath(width: Float, height: Float, cut: Float, dx: Float = 0f, dy
 
 /**
  * Brutalist Manga Panel surface:
- * Crisp diagonal chamfer + solid non-blurred offset block + razor 1.25dp rule + subtle corner screentone.
+ * Crisp diagonal chamfer + solid non-blurred offset block + razor 1.35dp rule + subtle corner screentone.
  */
 fun Modifier.mangaPanel(
     fillColor: Color,
@@ -274,60 +213,19 @@ fun Modifier.tactileMangaClick(
 
 @Composable
 fun MultiToolsTheme(
-    themeIndex: Int,
     content: @Composable () -> Unit
 ) {
-    val safeIndex = themeIndex.mod(AllEraPalettes.size)
-    val target = AllEraPalettes[safeIndex]
-    val animSpec = tween<Color>(durationMillis = 320)
-
-    val bg by animateColorAsState(target.bg, animSpec, label = "bg")
-    val surface by animateColorAsState(target.surface, animSpec, label = "surface")
-    val surfaceAlt by animateColorAsState(target.surfaceAlt, animSpec, label = "surfaceAlt")
-    val ink by animateColorAsState(target.ink, animSpec, label = "ink")
-    val muted by animateColorAsState(target.muted, animSpec, label = "muted")
-    val rule by animateColorAsState(target.rule, animSpec, label = "rule")
-    val hardShadow by animateColorAsState(target.hardShadow, animSpec, label = "shadow")
-    val vermilion by animateColorAsState(target.vermilion, animSpec, label = "vermilion")
-    val brass by animateColorAsState(target.brass, animSpec, label = "brass")
-    val onAccent by animateColorAsState(target.onAccent, animSpec, label = "onAccent")
-
-    val animatedPalette = EraPalette(
-        themeIndex = target.themeIndex,
-        bg = bg,
-        surface = surface,
-        surfaceAlt = surfaceAlt,
-        ink = ink,
-        muted = muted,
-        rule = rule,
-        hardShadow = hardShadow,
-        vermilion = vermilion,
-        brass = brass,
-        onAccent = onAccent,
-        isLight = target.isLight
+    val palette = SumiDarkPalette
+    val colorScheme = darkColorScheme(
+        background = Color(0xFF090909),
+        surface = Color(0xFF121212),
+        primary = palette.vermilion,
+        secondary = palette.brass,
+        onBackground = palette.ink,
+        onSurface = palette.ink
     )
 
-    val colorScheme = if (target.isLight) {
-        lightColorScheme(
-            background = bg,
-            surface = surface,
-            primary = vermilion,
-            secondary = brass,
-            onBackground = ink,
-            onSurface = ink
-        )
-    } else {
-        darkColorScheme(
-            background = bg,
-            surface = surface,
-            primary = vermilion,
-            secondary = brass,
-            onBackground = ink,
-            onSurface = ink
-        )
-    }
-
-    CompositionLocalProvider(LocalEraPalette provides animatedPalette) {
+    CompositionLocalProvider(LocalEraPalette provides palette) {
         MaterialTheme(
             colorScheme = colorScheme,
             content = content

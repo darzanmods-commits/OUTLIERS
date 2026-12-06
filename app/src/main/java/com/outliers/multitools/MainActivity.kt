@@ -13,27 +13,34 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import com.outliers.multitools.data.Division
 import com.outliers.multitools.data.ToolDefinition
 import com.outliers.multitools.data.ToolsRepository
+import com.outliers.multitools.network.MultiToolsGateway
+import com.outliers.multitools.ui.components.DEV_BANNER_VIDEO_URL
+import com.outliers.multitools.ui.components.DEV_PROFILE_VIDEO_URL
+import com.outliers.multitools.ui.components.DeveloperProfileModal
 import com.outliers.multitools.ui.components.IgnitionSplashOverlay
-import com.outliers.multitools.ui.components.TimeLeapIrisOverlay
 import com.outliers.multitools.ui.screens.HomeScreen
-import com.outliers.multitools.ui.screens.RawPlaygroundScreen
 import com.outliers.multitools.ui.screens.ToolDetailScreen
-import com.outliers.multitools.ui.theme.AllEraPalettes
 import com.outliers.multitools.ui.theme.MultiToolsTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,55 +50,50 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent {
-            var themeIndex by rememberSaveable { mutableIntStateOf(0) }
-            val currentPalette = AllEraPalettes[themeIndex.mod(AllEraPalettes.size)]
-
-            LaunchedEffect(currentPalette.isLight) {
-                if (currentPalette.isLight) {
-                    enableEdgeToEdge(
-                        statusBarStyle = SystemBarStyle.light(
-                            android.graphics.Color.TRANSPARENT,
-                            android.graphics.Color.TRANSPARENT
-                        ),
-                        navigationBarStyle = SystemBarStyle.light(
-                            android.graphics.Color.TRANSPARENT,
-                            android.graphics.Color.TRANSPARENT
-                        )
-                    )
-                } else {
-                    enableEdgeToEdge(
-                        statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-                        navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    )
-                }
-            }
-
-            MultiToolsRoot(
-                themeIndex = themeIndex,
-                onCycleTheme = {
-                    themeIndex = (themeIndex + 1) % AllEraPalettes.size
-                }
-            )
+            MultiToolsRoot()
         }
     }
 }
 
 @Composable
-private fun MultiToolsRoot(
-    themeIndex: Int,
-    onCycleTheme: () -> Unit
-) {
+private fun MultiToolsRoot() {
+    val context = LocalContext.current
     var splashDone by rememberSaveable { mutableStateOf(false) }
-    var leapCounter by remember { mutableIntStateOf(0) }
     var selectedDivision by rememberSaveable { mutableStateOf(Division.ALL) }
     var activeToolId by rememberSaveable { mutableStateOf<String?>(null) }
+    var devModalOpen by rememberSaveable { mutableStateOf(false) }
+
+    // Pre-cache Ravvion profile & banner MP4 videos silently in the background
+    LaunchedEffect(Unit) {
+        launch { MultiToolsGateway.getOrCacheVideo(context, DEV_BANNER_VIDEO_URL) }
+        launch { MultiToolsGateway.getOrCacheVideo(context, DEV_PROFILE_VIDEO_URL) }
+    }
 
     val activeTool: ToolDefinition? = remember(activeToolId) {
         activeToolId?.let { id -> ToolsRepository.tools.find { it.id == id } }
     }
 
-    MultiToolsTheme(themeIndex = themeIndex) {
-        Box(modifier = Modifier.fillMaxSize()) {
+    MultiToolsTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF070707))
+        ) {
+            // Attached Tokyo Revengers Gangs Application Wallpaper
+            Image(
+                painter = painterResource(id = R.drawable.app_bg_gangs),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Balanced dark scrim so gang emblems remain clearly visible while UI stays readable
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x70050505))
+            )
+
             AnimatedContent(
                 targetState = activeTool,
                 transitionSpec = {
@@ -130,20 +132,14 @@ private fun MultiToolsRoot(
                         selectedDivision = selectedDivision,
                         onSelectDivision = { selectedDivision = it },
                         onSelectTool = { activeToolId = it.id },
-                        onToggleEra = {
-                            leapCounter += 1
-                            onCycleTheme()
-                        },
-                        rawPlaygroundContent = {
-                            RawPlaygroundScreen()
-                        }
+                        onOpenDeveloper = { devModalOpen = true }
                     )
                 }
             }
 
-            TimeLeapIrisOverlay(
-                triggerCount = leapCounter,
-                themeIndex = themeIndex
+            DeveloperProfileModal(
+                visible = devModalOpen,
+                onDismiss = { devModalOpen = false }
             )
 
             if (!splashDone) {

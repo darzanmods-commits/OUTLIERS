@@ -57,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.outliers.multitools.R
-import com.outliers.multitools.ui.theme.AllEraPalettes
 import com.outliers.multitools.ui.theme.LocalEraPalette
 import com.outliers.multitools.ui.theme.mangaPanel
 import kotlinx.coroutines.delay
@@ -152,73 +151,7 @@ fun IgnitionSplashOverlay(onFinished: () -> Unit) {
 }
 
 /**
- * 2. Circular Clockwork Iris Wipe when cycling themes (0 -> 1 -> 2 -> 3)
- */
-@Composable
-fun TimeLeapIrisOverlay(
-    triggerCount: Int,
-    themeIndex: Int
-) {
-    if (triggerCount == 0) return
-
-    val targetPalette = AllEraPalettes[themeIndex.mod(AllEraPalettes.size)]
-    val progress = remember(triggerCount) { Animatable(0f) }
-    LaunchedEffect(triggerCount) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(durationMillis = 620, easing = FastOutSlowInEasing))
-    }
-
-    if (progress.value < 1f) {
-        val ringColor = if (targetPalette.isLight) Color(0xFF111111) else targetPalette.brass
-        val accent = targetPalette.vermilion
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val p = progress.value
-            val maxR = maxOf(size.width, size.height) * 0.85f
-            val r = maxR * p
-            val alpha = (1f - p).coerceIn(0f, 1f)
-            val center = Offset(size.width / 2f, size.height / 2f)
-
-            drawCircle(
-                color = ringColor.copy(alpha = alpha * 0.55f),
-                radius = r,
-                center = center,
-                style = Stroke(width = 3.dp.toPx())
-            )
-            drawCircle(
-                color = accent.copy(alpha = alpha * 0.8f),
-                radius = r * 0.72f,
-                center = center,
-                style = Stroke(width = 1.5.dp.toPx())
-            )
-
-            // 12 rotating clockwork ticks
-            val spinDeg = if (triggerCount % 2 == 0) p * 240f else -p * 240f
-            rotate(degrees = spinDeg, pivot = center) {
-                val dialR = 68.dp.toPx() * (0.6f + p * 0.6f)
-                for (i in 0 until 12) {
-                    val rad = Math.toRadians((i * 30).toDouble())
-                    val inner = dialR * 0.82f
-                    drawLine(
-                        color = ringColor.copy(alpha = alpha),
-                        start = Offset(
-                            center.x + (cos(rad) * inner).toFloat(),
-                            center.y + (sin(rad) * inner).toFloat()
-                        ),
-                        end = Offset(
-                            center.x + (cos(rad) * dialR).toFloat(),
-                            center.y + (sin(rad) * dialR).toFloat()
-                        ),
-                        strokeWidth = if (i % 3 == 0) 3.dp.toPx() else 1.5.dp.toPx()
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 3. Scroll-Coupled & Tap-Reactive CB250T Mechanical Tachometer Strip (Minimalist, Zero Bloat)
+ * 2. Scroll-Coupled & Tap-Reactive CB250T Mechanical Tachometer Strip (Minimalist, Zero Bloat)
  */
 @Composable
 fun KineticTachometerStrip(
@@ -481,7 +414,10 @@ fun MechanicalGearLoader(
  * 5. Japanese Vermilion Hanko Seal Stamp ("済") when copying
  */
 @Composable
-fun HankoStampSeal(visible: Boolean) {
+fun HankoStampSeal(
+    visible: Boolean,
+    label: String = "済 COPIED"
+) {
     val palette = LocalEraPalette.current
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 2.1f,
@@ -508,7 +444,7 @@ fun HankoStampSeal(visible: Boolean) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "済 COPIED",
+                text = label,
                 color = palette.onAccent,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Black,

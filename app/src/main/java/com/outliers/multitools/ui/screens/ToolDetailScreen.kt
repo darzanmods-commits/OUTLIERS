@@ -70,7 +70,7 @@ import com.outliers.multitools.data.EngineVariant
 import com.outliers.multitools.data.OutputKind
 import com.outliers.multitools.data.ToolDefinition
 import com.outliers.multitools.network.ApiCallResult
-import com.outliers.multitools.network.PrexzyApiClient
+import com.outliers.multitools.network.MultiToolsGateway
 import com.outliers.multitools.ui.components.HankoStampSeal
 import com.outliers.multitools.ui.components.MechanicalGearLoader
 import com.outliers.multitools.ui.theme.LocalEraPalette
@@ -108,22 +108,41 @@ fun ToolDetailScreen(
 
     var loading by remember(tool.id) { mutableStateOf(false) }
     var result by remember(tool.id) { mutableStateOf<ApiCallResult?>(null) }
-    var showRawJson by remember(tool.id) { mutableStateOf(false) }
     var copiedSeal by remember { mutableStateOf(false) }
+    var sealText by remember { mutableStateOf("済 COPIED") }
 
     val chatHistory = remember(tool.id) { mutableStateListOf<ChatEntry>() }
     var chatDraft by remember(tool.id) { mutableStateOf("") }
 
-    fun copyWithStamp(txt: String) {
-        clipboard.setText(AnnotatedString(txt))
+    fun flashSeal(label: String) {
+        sealText = label
         copiedSeal = true
         scope.launch {
-            delay(1100)
+            delay(1200)
             copiedSeal = false
         }
     }
 
+    fun copyWithStamp(txt: String) {
+        clipboard.setText(AnnotatedString(MultiToolsGateway.sanitizeText(txt)))
+        flashSeal("済 COPIED")
+    }
+
+    fun saveMediaFile(url: String, defaultExt: String = "png") {
+        if (url.isBlank()) return
+        scope.launch {
+            flashSeal("SAVING...")
+            val ok = MultiToolsGateway.saveMediaToDownloads(context, url, defaultExt)
+            flashSeal(if (ok) "済 SAVED" else "FAILED")
+        }
+    }
+
     fun openExternal(url: String) {
+        if (url.isBlank()) return
+        if (MultiToolsGateway.isInternalUrl(url)) {
+            saveMediaFile(url, "png")
+            return
+        }
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -144,7 +163,7 @@ fun ToolDetailScreen(
                     if (v.isNotBlank()) queryMap[apiParam] = v
                 }
             }
-            result = PrexzyApiClient.execute(
+            result = MultiToolsGateway.execute(
                 path = variant.path,
                 method = "GET",
                 params = queryMap,
@@ -162,17 +181,18 @@ fun ToolDetailScreen(
         scope.launch {
             loading = true
             val paramKey = activeVariant.paramMap["prompt"] ?: "prompt"
-            val res = PrexzyApiClient.execute(
+            val res = MultiToolsGateway.execute(
                 path = activeVariant.path,
                 method = "GET",
                 params = mapOf(paramKey to msg)
             )
             loading = false
-            val reply = res.json?.let { j ->
+            val rawReply = res.json?.let { j ->
                 j.optString("response").takeIf { it.isNotBlank() }
                     ?: j.optString("result").takeIf { it.isNotBlank() }
                     ?: j.optString("answer").takeIf { it.isNotBlank() }
             } ?: res.errorMessage ?: "No response."
+            val reply = MultiToolsGateway.sanitizeText(rawReply)
             chatHistory.add(
                 ChatEntry(
                     isUser = false,
@@ -186,7 +206,6 @@ fun ToolDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.bg)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -253,31 +272,7 @@ fun ToolDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HankoStampSeal(visible = copiedSeal)
-
-                if (result?.rawText?.isNotBlank() == true) {
-                    Box(
-                        modifier = Modifier
-                            .tactileMangaClick(
-                                fillColor = if (showRawJson) palette.vermilion else palette.surface,
-                                borderColor = palette.rule,
-                                shadowColor = palette.hardShadow,
-                                cutDp = 6.dp,
-                                maxOffset = 2.dp
-                            ) {
-                                showRawJson = !showRawJson
-                            }
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = if (showRawJson) "VISUAL" else "JSON",
-                            color = if (showRawJson) palette.onAccent else palette.ink,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                HankoStampSeal(visible = copiedSeal, label = sealText)
             }
         }
 
@@ -654,9 +649,9 @@ fun ToolDetailScreen(
                         tool = tool,
                         variant = activeVariant,
                         res = res,
-                        showRawJson = showRawJson,
                         onCopy = ::copyWithStamp,
-                        onOpenUrl = ::openExternal
+                        onOpenUrl = ::openExternal,
+                        onSaveMedia = ::saveMediaFile
                     )
                 }
 
@@ -671,9 +666,9 @@ private fun ToolOutputSection(
     tool: ToolDefinition,
     variant: EngineVariant,
     res: ApiCallResult,
-    showRawJson: Boolean,
     onCopy: (String) -> Unit,
-    onOpenUrl: (String) -> Unit
+    onOpenUrl: (String) -> Unit,
+    onSaveMedia: (String, String) -> Unit
 ) {
     val palette = LocalEraPalette.current
 
@@ -696,15 +691,6 @@ private fun ToolOutputSection(
                 fontWeight = FontWeight.Bold
             )
         }
-        return
-    }
-
-    if (showRawJson && res.rawText.isNotBlank()) {
-        RawTerminalCard(
-            header = "HTTP ${res.statusCode} · ${res.latencyMs}ms",
-            body = res.rawText,
-            onCopy = onCopy
-        )
         return
     }
 
@@ -754,9 +740,11 @@ private fun ToolOutputSection(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ActionChip("COPY URL") { onCopy(imageTarget) }
-                Spacer(modifier = Modifier.width(8.dp))
-                ActionChip("OPEN / SAVE", primary = true) { onOpenUrl(imageTarget) }
+                if (!MultiToolsGateway.isInternalUrl(imageTarget)) {
+                    ActionChip("COPY LINK") { onCopy(imageTarget) }
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                ActionChip("SAVE IMAGE", primary = true) { onSaveMedia(imageTarget, "png") }
             }
         }
         return
@@ -768,14 +756,14 @@ private fun ToolOutputSection(
         NativeAudioPlayerCard(
             streamUrl = streamUrl,
             latencyMs = res.latencyMs,
-            onOpenUrl = onOpenUrl
+            onSaveAudio = { url -> onSaveMedia(url, "mp3") }
         )
         return
     }
 
     // 3. 24x Flaming Logo Grid
     if (tool.outputKind == OutputKind.LOGO_GRID && json != null) {
-        val items = PrexzyApiClient.jsonArrayToList(json.optJSONArray("data"))
+        val items = MultiToolsGateway.jsonArrayToList(json.optJSONArray("data"))
         if (items.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items.chunked(2).forEach { rowItems ->
@@ -832,7 +820,7 @@ private fun ToolOutputSection(
 
     // 4. 35+ Unicode Font Wall
     if (tool.outputKind == OutputKind.FONT_WALL && json != null) {
-        val styles = PrexzyApiClient.jsonArrayToList(json.optJSONArray("styles"))
+        val styles = MultiToolsGateway.jsonArrayToList(json.optJSONArray("styles"))
         if (styles.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 styles.chunked(2).forEach { pair ->
@@ -925,7 +913,9 @@ private fun ToolOutputSection(
             if (dlUrl.isNotBlank()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActionChip("DOWNLOAD", primary = true) { onOpenUrl(dlUrl) }
-                    ActionChip("COPY LINK") { onCopy(dlUrl) }
+                    if (!MultiToolsGateway.isInternalUrl(dlUrl)) {
+                        ActionChip("COPY LINK") { onCopy(dlUrl) }
+                    }
                 }
             }
         }
@@ -972,7 +962,7 @@ private fun ToolOutputSection(
         val dataObj = json.optJSONObject("data")
         val ghProfile = dataObj?.optJSONObject("profile")
         if (ghProfile != null) {
-            val repos = PrexzyApiClient.jsonArrayToList(dataObj.optJSONArray("pinnedRepos"))
+            val repos = MultiToolsGateway.jsonArrayToList(dataObj.optJSONArray("pinnedRepos"))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1084,7 +1074,7 @@ private fun ToolOutputSection(
             return
         }
 
-        val arr = PrexzyApiClient.jsonArrayToList(json.optJSONArray("data"))
+        val arr = MultiToolsGateway.jsonArrayToList(json.optJSONArray("data"))
         if (arr.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 arr.take(10).forEach { item ->
@@ -1176,7 +1166,7 @@ private fun ToolOutputSection(
             return
         }
 
-        val leagues = PrexzyApiClient.jsonArrayToList(json.optJSONArray("data"))
+        val leagues = MultiToolsGateway.jsonArrayToList(json.optJSONArray("data"))
         if (leagues.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 leagues.take(5).forEach { comp ->
@@ -1194,7 +1184,7 @@ private fun ToolOutputSection(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black
                         )
-                        val matches = PrexzyApiClient.jsonArrayToList(comp.optJSONArray("matches"))
+                        val matches = MultiToolsGateway.jsonArrayToList(comp.optJSONArray("matches"))
                         matches.take(4).forEach { m ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1238,7 +1228,7 @@ private fun ToolOutputSection(
 private fun NativeAudioPlayerCard(
     streamUrl: String,
     latencyMs: Long,
-    onOpenUrl: (String) -> Unit
+    onSaveAudio: (String) -> Unit
 ) {
     val palette = LocalEraPalette.current
     var isPlaying by remember(streamUrl) { mutableStateOf(false) }
@@ -1284,7 +1274,7 @@ private fun NativeAudioPlayerCard(
                     playerRef.value = mp
                 }
             }.onFailure {
-                onOpenUrl(streamUrl)
+                onSaveAudio(streamUrl)
             }
         }
     }
@@ -1352,7 +1342,7 @@ private fun NativeAudioPlayerCard(
                 }
             }
 
-            ActionChip("SAVE") { onOpenUrl(streamUrl) }
+            ActionChip("SAVE") { onSaveAudio(streamUrl) }
         }
 
         Text(

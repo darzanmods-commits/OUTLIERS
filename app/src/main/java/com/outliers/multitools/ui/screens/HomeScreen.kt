@@ -1,20 +1,13 @@
 package com.outliers.multitools.ui.screens
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -55,15 +49,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,7 +64,6 @@ import com.outliers.multitools.R
 import com.outliers.multitools.data.Division
 import com.outliers.multitools.data.ToolDefinition
 import com.outliers.multitools.ui.components.KineticTachometerStrip
-import com.outliers.multitools.ui.theme.AllEraPalettes
 import com.outliers.multitools.ui.theme.LocalEraPalette
 import com.outliers.multitools.ui.theme.tactileMangaClick
 import kotlin.math.abs
@@ -82,8 +74,7 @@ fun HomeScreen(
     selectedDivision: Division,
     onSelectDivision: (Division) -> Unit,
     onSelectTool: (ToolDefinition) -> Unit,
-    onToggleEra: () -> Unit,
-    rawPlaygroundContent: @Composable () -> Unit
+    onOpenDeveloper: () -> Unit
 ) {
     val palette = LocalEraPalette.current
     var searchOpen by remember { mutableStateOf(false) }
@@ -115,7 +106,6 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.bg)
             .statusBarsPadding()
     ) {
         // ==================== MINIMALIST EDITORIAL TOP BAR ====================
@@ -129,7 +119,7 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(end = 10.dp),
+                    .padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
@@ -139,13 +129,13 @@ fun HomeScreen(
                         .size(34.dp)
                         .border(1.dp, palette.rule)
                 )
-                Spacer(modifier = Modifier.width(9.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "MULTI TOOLS",
                     color = palette.ink,
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 1.5.sp,
+                    letterSpacing = 1.sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -167,7 +157,7 @@ fun HomeScreen(
                 }
             }
 
-            // Right Minimal Actions: Search + Theme Index Button (0 -> 1 -> 2 -> 3)
+            // Right Minimal Actions: Search + About Developer ("Ravvion")
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -195,11 +185,44 @@ fun HomeScreen(
                     )
                 }
 
-                ThemeCounterButton(
-                    themeIndex = palette.themeIndex,
-                    totalThemes = AllEraPalettes.size,
-                    onClick = onToggleEra
-                )
+                Row(
+                    modifier = Modifier
+                        .height(38.dp)
+                        .tactileMangaClick(
+                            fillColor = palette.surface,
+                            borderColor = palette.rule,
+                            shadowColor = palette.hardShadow,
+                            accentCorner = palette.vermilion,
+                            cutDp = 7.dp,
+                            maxOffset = 2.dp,
+                            onClick = onOpenDeveloper
+                        )
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Person,
+                        contentDescription = "Developer Ravvion",
+                        tint = palette.vermilion,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "RAVVION",
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TextStyle(
+                            color = palette.ink,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.8.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        )
+                    )
+                }
             }
         }
 
@@ -275,7 +298,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = div.shortTitle,
-                        color = if (selected) palette.bg else palette.ink,
+                        color = if (selected) Color(0xFF090909) else palette.ink,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.sp
@@ -284,39 +307,33 @@ fun HomeScreen(
             }
         }
 
-        // ==================== BODY: RAW PLAYGROUND OR MANGA TOOL GRID ====================
-        if (selectedDivision == Division.RAW) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                rawPlaygroundContent()
+        // ==================== MANGA TOOL GRID ====================
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(span = { GridItemSpan(2) }) {
+                KineticTachometerStrip(
+                    scrollEnergy = scrollEnergy,
+                    divisionKanji = "${selectedDivision.kanji}隊",
+                    divisionIndexLabel = "DIV // ${selectedDivision.code}",
+                    toolCount = filteredTools.size
+                )
             }
-        } else {
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                item(span = { GridItemSpan(2) }) {
-                    KineticTachometerStrip(
-                        scrollEnergy = scrollEnergy,
-                        divisionKanji = "${selectedDivision.kanji}隊",
-                        divisionIndexLabel = "DIV // ${selectedDivision.code}",
-                        toolCount = filteredTools.size
-                    )
-                }
 
-                itemsIndexed(
-                    items = filteredTools,
-                    key = { _, t -> t.id }
-                ) { index, tool ->
-                    StaggeredMangaToolCard(
-                        tool = tool,
-                        columnParity = index % 2,
-                        onClick = { onSelectTool(tool) }
-                    )
-                }
+            itemsIndexed(
+                items = filteredTools,
+                key = { _, t -> t.id }
+            ) { index, tool ->
+                StaggeredMangaToolCard(
+                    tool = tool,
+                    columnParity = index % 2,
+                    onClick = { onSelectTool(tool) }
+                )
             }
         }
     }
@@ -365,10 +382,9 @@ private fun StaggeredMangaToolCard(
             )
             .padding(13.dp)
     ) {
-        // Cropped Oversized Background Kanji Stamp
         Text(
             text = tool.kanji,
-            color = palette.ink.copy(alpha = if (palette.isLight) 0.06f else 0.055f),
+            color = palette.ink.copy(alpha = 0.055f),
             fontSize = 54.sp,
             fontWeight = FontWeight.Black,
             modifier = Modifier
@@ -380,7 +396,6 @@ private fun StaggeredMangaToolCard(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Index + Crisp Icon
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -401,7 +416,6 @@ private fun StaggeredMangaToolCard(
                 )
             }
 
-            // Bottom Minimal Title + Spec Tag (Zero Paragraph Clutter!)
             Column {
                 Text(
                     text = tool.title,
@@ -426,111 +440,3 @@ private fun StaggeredMangaToolCard(
         }
     }
 }
-
-@Composable
-private fun ThemeCounterButton(
-    themeIndex: Int,
-    totalThemes: Int,
-    onClick: () -> Unit
-) {
-    val palette = LocalEraPalette.current
-
-    Box(
-        modifier = Modifier
-            .width(60.dp)
-            .height(38.dp)
-            .tactileMangaClick(
-                fillColor = palette.surface,
-                borderColor = palette.rule,
-                shadowColor = palette.hardShadow,
-                accentCorner = palette.vermilion,
-                cutDp = 7.dp,
-                maxOffset = 2.dp,
-                onClick = onClick
-            )
-    ) {
-        Row(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Canvas(modifier = Modifier.size(13.dp)) {
-                drawArc(
-                    color = palette.vermilion,
-                    startAngle = 90f,
-                    sweepAngle = 180f,
-                    useCenter = true
-                )
-                drawArc(
-                    color = palette.brass,
-                    startAngle = 270f,
-                    sweepAngle = 180f,
-                    useCenter = true
-                )
-                drawCircle(
-                    color = palette.ink,
-                    style = Stroke(width = 1.2.dp.toPx())
-                )
-            }
-
-            Spacer(modifier = Modifier.width(6.dp))
-
-            AnimatedContent(
-                targetState = themeIndex,
-                transitionSpec = {
-                    (slideInVertically(tween(180)) { h -> h } + fadeIn(tween(150)))
-                        .togetherWith(
-                            slideOutVertically(tween(150)) { h -> -h } + fadeOut(tween(120))
-                        )
-                },
-                label = "themeDigit"
-            ) { digit ->
-                Box(
-                    modifier = Modifier.width(14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "$digit",
-                        maxLines = 1,
-                        softWrap = false,
-                        style = TextStyle(
-                            color = palette.ink,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 15.sp,
-                            lineHeight = 15.sp,
-                            fontWeight = FontWeight.Black,
-                            textAlign = TextAlign.Center,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false)
-                        )
-                    )
-                }
-            }
-        }
-
-        // Subtle 4-theme position ticks along the bottom inner edge
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            for (i in 0 until totalThemes) {
-                val tickW by animateDpAsState(
-                    targetValue = if (i == themeIndex) 7.dp else 3.dp,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    label = "themeTick"
-                )
-                Box(
-                    modifier = Modifier
-                        .width(tickW)
-                        .height(2.dp)
-                        .background(if (i == themeIndex) palette.vermilion else palette.rule)
-                )
-            }
-        }
-    }
-}
-
