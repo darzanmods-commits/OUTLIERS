@@ -1,0 +1,3 @@
+-keepattributes *Annotation*,SourceFile,LineNumberTable
+-dontwarn okhttp3.**
+-dontwarn okio.**
