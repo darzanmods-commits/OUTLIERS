@@ -24,8 +24,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Extract App Version
+        run: |
+          APP_VERSION=$(grep -E 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "Detected APP_VERSION=$APP_VERSION"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+
       - name: Setup JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -35,22 +41,172 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Generate Release Signing Keystore
+      - name: Prepare Persistent Release Signing Keystore
+        env:
+          SIGNING_SEED: ${{ secrets.ANDROID_SIGNING_SEED || format('MultiTools-Outliers-{0}-Release-v1', github.repository_id) }}
         run: |
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/multitools-release.jks" \
-            -storetype PKCS12 \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -alias toman \
-            -storepass multitools2005 \
-            -keypass multitools2005 \
-            -dname "CN=Multi Tools, OU=Outliers, O=Outliers Team, L=Tokyo, S=Tokyo, C=JP"
+          python3 - <<'PY'
+          import os, hashlib, base64, subprocess
+
+          def drbg_bytes(seed: bytes, counter: int, length: int) -> bytes:
+              out = bytearray()
+              c = counter
+              while len(out) < length:
+                  out.extend(hashlib.sha256(seed + c.to_bytes(8, 'big')).digest())
+                  c += 1
+              return bytes(out[:length])
+
+          def is_probable_prime(n: int) -> bool:
+              if n < 2 or n % 2 == 0:
+                  return n == 2
+              for p in (3,5,7,11,13,17,19,23,29,31,37,41,43,47,53):
+                  if n % p == 0:
+                      return n == p
+              d, s = n - 1, 0
+              while d % 2 == 0:
+                  d //= 2
+                  s += 1
+              for a in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
+                  x = pow(a, d, n)
+                  if x == 1 or x == n - 1:
+                      continue
+                  for _ in range(s - 1):
+                      x = pow(x, 2, n)
+                      if x == n - 1:
+                          break
+                  else:
+                      return False
+              return True
+
+          def det_prime(seed: bytes, idx: int, bits: int = 1024) -> int:
+              step = 0
+              while True:
+                  raw = drbg_bytes(seed + idx.to_bytes(4, 'big'), step * 64, bits // 8)
+                  step += 1
+                  cand = int.from_bytes(raw, 'big') | (1 << (bits - 1)) | (1 << (bits - 2)) | 1
+                  if cand % 65537 == 1:
+                      continue
+                  if is_probable_prime(cand):
+                      return cand
+
+          def asn1_len(n: int) -> bytes:
+              if n < 0x80:
+                  return bytes([n])
+              b = n.to_bytes((n.bit_length() + 7) // 8, 'big')
+              return bytes([0x80 | len(b)]) + b
+
+          def asn1_tag(tag: int, body: bytes) -> bytes:
+              return bytes([tag]) + asn1_len(len(body)) + body
+
+          def asn1_int(val: int) -> bytes:
+              b = val.to_bytes(max(1, (val.bit_length() + 7) // 8), 'big')
+              if b[0] & 0x80:
+                  b = b'\x00' + b
+              return asn1_tag(0x02, b)
+
+          def asn1_seq(*items: bytes) -> bytes:
+              return asn1_tag(0x30, b''.join(items))
+
+          def asn1_set(*items: bytes) -> bytes:
+              return asn1_tag(0x31, b''.join(items))
+
+          def asn1_oid(nums) -> bytes:
+              out = bytearray([40 * nums[0] + nums[1]])
+              for v in nums[2:]:
+                  tmp = [v & 0x7f]
+                  v >>= 7
+                  while v:
+                      tmp.append(0x80 | (v & 0x7f))
+                      v >>= 7
+                  out.extend(reversed(tmp))
+              return asn1_tag(0x06, bytes(out))
+
+          def asn1_utf8(s: str) -> bytes:
+              return asn1_tag(0x0c, s.encode('utf-8'))
+
+          def asn1_utctime(s: str) -> bytes:
+              return asn1_tag(0x17, s.encode('ascii'))
+
+          def asn1_gentime(s: str) -> bytes:
+              return asn1_tag(0x18, s.encode('ascii'))
+
+          def asn1_bitstr(b: bytes) -> bytes:
+              return asn1_tag(0x03, b'\x00' + b)
+
+          seed_str = os.environ.get("SIGNING_SEED", "MultiTools-Outliers-Release-v1")
+          seed = hashlib.sha256(seed_str.encode("utf-8")).digest()
+          p = det_prime(seed, 1, 1024)
+          q = det_prime(seed, 2, 1024)
+          if p < q:
+              p, q = q, p
+          n = p * q
+          e = 65537
+          phi = (p - 1) * (q - 1)
+          d = pow(e, -1, phi)
+          dp = d % (p - 1)
+          dq = d % (q - 1)
+          qi = pow(q, -1, p)
+
+          rsa_priv = asn1_seq(
+              asn1_int(0), asn1_int(n), asn1_int(e), asn1_int(d),
+              asn1_int(p), asn1_int(q), asn1_int(dp), asn1_int(dq), asn1_int(qi)
+          )
+          rsa_pub = asn1_seq(asn1_int(n), asn1_int(e))
+
+          sha256_rsa_alg = asn1_seq(asn1_oid((1,2,840,113549,1,1,11)), b'\x05\x00')
+          rsa_enc_alg = asn1_seq(asn1_oid((1,2,840,113549,1,1,1)), b'\x05\x00')
+          spki = asn1_seq(rsa_enc_alg, asn1_bitstr(rsa_pub))
+
+          rdn_cn = asn1_set(asn1_seq(asn1_oid((2,5,4,3)), asn1_utf8("Multi Tools")))
+          rdn_o  = asn1_set(asn1_seq(asn1_oid((2,5,4,10)), asn1_utf8("Ravvion")))
+          name = asn1_seq(rdn_cn, rdn_o)
+          validity = asn1_seq(asn1_utctime("250101000000Z"), asn1_gentime("20550101000000Z"))
+
+          tbs = asn1_seq(
+              asn1_tag(0xa0, asn1_int(2)),
+              asn1_int(20250101),
+              sha256_rsa_alg,
+              name,
+              validity,
+              name,
+              spki
+          )
+
+          digest_info_prefix = bytes.fromhex("3031300d060960864801650304020105000420")
+          msg = digest_info_prefix + hashlib.sha256(tbs).digest()
+          k_len = 256
+          em = b'\x00\x01' + (b'\xff' * (k_len - len(msg) - 3)) + b'\x00' + msg
+          sig_int = pow(int.from_bytes(em, 'big'), d, n)
+          sig_bytes = sig_int.to_bytes(k_len, 'big')
+          cert_der = asn1_seq(tbs, sha256_rsa_alg, asn1_bitstr(sig_bytes))
+
+          tmp = os.environ["RUNNER_TEMP"]
+          key_pem = os.path.join(tmp, "mt_key.pem")
+          cert_pem = os.path.join(tmp, "mt_cert.pem")
+          out_p12 = os.path.join(tmp, "multitools-release.p12")
+
+          with open(key_pem, "wb") as f:
+              f.write(b"-----BEGIN RSA PRIVATE KEY-----\n" + base64.encodebytes(rsa_priv) + b"-----END RSA PRIVATE KEY-----\n")
+          with open(cert_pem, "wb") as f:
+              f.write(b"-----BEGIN CERTIFICATE-----\n" + base64.encodebytes(cert_der) + b"-----END CERTIFICATE-----\n")
+
+          subprocess.run([
+              "openssl", "pkcs12", "-export",
+              "-in", cert_pem,
+              "-inkey", key_pem,
+              "-name", "toman",
+              "-out", out_p12,
+              "-passout", "pass:multitools2005"
+          ], check=True)
+          os.remove(key_pem)
+          os.remove(cert_pem)
+          print("Signing cert SHA-256:", hashlib.sha256(cert_der).hexdigest())
+          PY
+          keytool -list -keystore "$RUNNER_TEMP/multitools-release.p12" -storepass multitools2005
 
       - name: Build Debug & Signed Release APKs
         env:
-          KEYSTORE_PATH: ${{ runner.temp }}/multitools-release.jks
+          KEYSTORE_PATH: ${{ runner.temp }}/multitools-release.p12
           KEYSTORE_PASSWORD: multitools2005
           KEY_ALIAS: toman
           KEY_PASSWORD: multitools2005
@@ -59,22 +215,22 @@ jobs:
       - name: Prepare Clean Named APKs
         run: |
           mkdir -p dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/MultiTools-v1.2.1-Debug.apk
-          cp app/build/outputs/apk/release/app-release.apk dist-apk/MultiTools-v1.2.1-Release-Signed.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "dist-apk/MultiTools-v${APP_VERSION}-Debug.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist-apk/MultiTools-v${APP_VERSION}-Release-Signed.apk"
           ls -lh dist-apk/
 
       - name: Upload Signed Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: MultiTools-Release-Signed-APK
-          path: dist-apk/MultiTools-v1.2.1-Release-Signed.apk
+          path: dist-apk/MultiTools-v${{ env.APP_VERSION }}-Release-Signed.apk
           if-no-files-found: error
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: MultiTools-Debug-APK
-          path: dist-apk/MultiTools-v1.2.1-Debug.apk
+          path: dist-apk/MultiTools-v${{ env.APP_VERSION }}-Debug.apk
           if-no-files-found: error
 
       - name: Publish Direct Download GitHub Release
@@ -82,11 +238,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v1.2.1 --yes --cleanup-tag || true
-          gh release create v1.2.1 \
-            dist-apk/MultiTools-v1.2.1-Release-Signed.apk \
-            dist-apk/MultiTools-v1.2.1-Debug.apk \
+          TAG="v${APP_VERSION}"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" \
+            "dist-apk/MultiTools-${TAG}-Release-Signed.apk" \
+            "dist-apk/MultiTools-${TAG}-Debug.apk" \
             --target "${{ github.sha }}" \
-            --title "Multi Tools v1.2.1 (Native Android)" \
-            --notes "Multi Tools v1.2.1 by Ravvion: Updated developer PNG avatar, exact-fit banner red frame, banner sound on/off toggle, bio, and Programming Language (Kotlin)."
-
+            --title "Multi Tools ${TAG} (Native Android)" \
+            --notes "Multi Tools ${TAG} by Ravvion: Mandatory in-app update notification & version lock gate with built-in APK downloader/installer."

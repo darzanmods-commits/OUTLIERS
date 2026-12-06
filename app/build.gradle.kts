@@ -12,8 +12,8 @@ android {
         applicationId = "com.outliers.multitools"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -25,6 +25,7 @@ android {
         if (!keystorePath.isNullOrBlank() && file(keystorePath).exists()) {
             create("releaseSigning") {
                 storeFile = file(keystorePath)
+                storeType = "PKCS12"
                 storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "multitools2005"
                 keyAlias = System.getenv("KEY_ALIAS") ?: "toman"
                 keyPassword = System.getenv("KEY_PASSWORD") ?: "multitools2005"
