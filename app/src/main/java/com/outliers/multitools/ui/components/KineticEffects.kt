@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.outliers.multitools.R
+import com.outliers.multitools.ui.theme.AllEraPalettes
 import com.outliers.multitools.ui.theme.LocalEraPalette
 import com.outliers.multitools.ui.theme.mangaPanel
 import kotlinx.coroutines.delay
@@ -151,24 +152,25 @@ fun IgnitionSplashOverlay(onFinished: () -> Unit) {
 }
 
 /**
- * 2. Circular Clockwork Iris Wipe when flipping Era (05 <-> 17)
+ * 2. Circular Clockwork Iris Wipe when cycling themes (0 -> 1 -> 2 -> 3)
  */
 @Composable
 fun TimeLeapIrisOverlay(
     triggerCount: Int,
-    isPaperTarget: Boolean
+    themeIndex: Int
 ) {
     if (triggerCount == 0) return
 
+    val targetPalette = AllEraPalettes[themeIndex.mod(AllEraPalettes.size)]
     val progress = remember(triggerCount) { Animatable(0f) }
     LaunchedEffect(triggerCount) {
         progress.snapTo(0f)
-        progress.animateTo(1f, tween(durationMillis = 640, easing = FastOutSlowInEasing))
+        progress.animateTo(1f, tween(durationMillis = 620, easing = FastOutSlowInEasing))
     }
 
     if (progress.value < 1f) {
-        val ringColor = if (isPaperTarget) Color(0xFF111111) else Color(0xFFC9A24B)
-        val accent = Color(0xFFD91E2A)
+        val ringColor = if (targetPalette.isLight) Color(0xFF111111) else targetPalette.brass
+        val accent = targetPalette.vermilion
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val p = progress.value
@@ -191,7 +193,7 @@ fun TimeLeapIrisOverlay(
             )
 
             // 12 rotating clockwork ticks
-            val spinDeg = if (isPaperTarget) p * 240f else -p * 240f
+            val spinDeg = if (triggerCount % 2 == 0) p * 240f else -p * 240f
             rotate(degrees = spinDeg, pivot = center) {
                 val dialR = 68.dp.toPx() * (0.6f + p * 0.6f)
                 for (i in 0 until 12) {
@@ -480,6 +482,7 @@ fun MechanicalGearLoader(
  */
 @Composable
 fun HankoStampSeal(visible: Boolean) {
+    val palette = LocalEraPalette.current
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 2.1f,
         animationSpec = spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMedium),
@@ -500,13 +503,13 @@ fun HankoStampSeal(visible: Boolean) {
                     rotationZ = -12f
                     this.alpha = alpha
                 }
-                .background(Color(0xFFD91E2A))
+                .background(palette.vermilion)
                 .padding(horizontal = 7.dp, vertical = 3.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "済 COPIED",
-                color = Color(0xFFF7F4EC),
+                color = palette.onAccent,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = 1.sp

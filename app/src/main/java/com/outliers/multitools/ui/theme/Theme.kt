@@ -30,13 +30,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Immutable
 data class EraPalette(
-    val eraCode: String,
+    val themeIndex: Int,
     val bg: Color,
     val surface: Color,
     val surfaceAlt: Color,
@@ -46,38 +45,82 @@ data class EraPalette(
     val hardShadow: Color,
     val vermilion: Color,
     val brass: Color,
+    val onAccent: Color,
     val isLight: Boolean
 )
 
-val Sumi2005Palette = EraPalette(
-    eraCode = "05",
+/** 0: Initial Dark Theme — Toman Sumi Carbon & Vermilion */
+val SumiDarkPalette = EraPalette(
+    themeIndex = 0,
     bg = Color(0xFF090909),
     surface = Color(0xFF121212),
     surfaceAlt = Color(0xFF1A1918),
     ink = Color(0xFFF2EFE9),
-    muted = Color(0xFF7D7970),
+    muted = Color(0xFF858075),
     rule = Color(0xFF2C2A27),
     hardShadow = Color(0xFF000000),
     vermilion = Color(0xFFD91E2A),
     brass = Color(0xFFC9A24B),
+    onAccent = Color(0xFFFFF8F6),
     isLight = false
 )
 
-val Paper2017Palette = EraPalette(
-    eraCode = "17",
+/** 1: Light Theme — Shibuya Manga Print Paper & Deep Ink */
+val MangaLightPalette = EraPalette(
+    themeIndex = 1,
     bg = Color(0xFFECE8DE),
     surface = Color(0xFFF7F4EC),
     surfaceAlt = Color(0xFFE2DDD1),
     ink = Color(0xFF0E0E0E),
-    muted = Color(0xFF635F57),
+    muted = Color(0xFF5E5A52),
     rule = Color(0xFF141414),
     hardShadow = Color(0xFF141414),
     vermilion = Color(0xFFC81924),
     brass = Color(0xFF8F6819),
+    onAccent = Color(0xFFFDFBF7),
     isLight = true
 )
 
-val LocalEraPalette = staticCompositionLocalOf { Sumi2005Palette }
+/** 2: Tenjiku Theme — Yokohama Royal Burgundy & Imperial Gold */
+val TenjikuCrimsonPalette = EraPalette(
+    themeIndex = 2,
+    bg = Color(0xFF12070B),
+    surface = Color(0xFF1C0D13),
+    surfaceAlt = Color(0xFF27121B),
+    ink = Color(0xFFF9EEF2),
+    muted = Color(0xFFA67F8D),
+    rule = Color(0xFF421E2C),
+    hardShadow = Color(0xFF060203),
+    vermilion = Color(0xFFF43F5E),
+    brass = Color(0xFFEAB308),
+    onAccent = Color(0xFFFFF8FA),
+    isLight = false
+)
+
+/** 3: Bonten Theme — Midnight Tokyo Slate & Tattoo Jade */
+val BontenMidnightPalette = EraPalette(
+    themeIndex = 3,
+    bg = Color(0xFF071018),
+    surface = Color(0xFF0E1B26),
+    surfaceAlt = Color(0xFF152636),
+    ink = Color(0xFFEAF4FA),
+    muted = Color(0xFF7B96AD),
+    rule = Color(0xFF21384C),
+    hardShadow = Color(0xFF02060A),
+    vermilion = Color(0xFF14B8A6),
+    brass = Color(0xFF38BDF8),
+    onAccent = Color(0xFF041312),
+    isLight = false
+)
+
+val AllEraPalettes: List<EraPalette> = listOf(
+    SumiDarkPalette,
+    MangaLightPalette,
+    TenjikuCrimsonPalette,
+    BontenMidnightPalette
+)
+
+val LocalEraPalette = staticCompositionLocalOf { SumiDarkPalette }
 
 fun chamferShape(cutPx: Float): Shape = GenericShape { size, _ ->
     val c = cutPx.coerceAtMost(size.minDimension * 0.35f)
@@ -231,10 +274,11 @@ fun Modifier.tactileMangaClick(
 
 @Composable
 fun MultiToolsTheme(
-    isPaper2017: Boolean,
+    themeIndex: Int,
     content: @Composable () -> Unit
 ) {
-    val target = if (isPaper2017) Paper2017Palette else Sumi2005Palette
+    val safeIndex = themeIndex.mod(AllEraPalettes.size)
+    val target = AllEraPalettes[safeIndex]
     val animSpec = tween<Color>(durationMillis = 320)
 
     val bg by animateColorAsState(target.bg, animSpec, label = "bg")
@@ -246,9 +290,10 @@ fun MultiToolsTheme(
     val hardShadow by animateColorAsState(target.hardShadow, animSpec, label = "shadow")
     val vermilion by animateColorAsState(target.vermilion, animSpec, label = "vermilion")
     val brass by animateColorAsState(target.brass, animSpec, label = "brass")
+    val onAccent by animateColorAsState(target.onAccent, animSpec, label = "onAccent")
 
     val animatedPalette = EraPalette(
-        eraCode = target.eraCode,
+        themeIndex = target.themeIndex,
         bg = bg,
         surface = surface,
         surfaceAlt = surfaceAlt,
@@ -258,6 +303,7 @@ fun MultiToolsTheme(
         hardShadow = hardShadow,
         vermilion = vermilion,
         brass = brass,
+        onAccent = onAccent,
         isLight = target.isLight
     )
 

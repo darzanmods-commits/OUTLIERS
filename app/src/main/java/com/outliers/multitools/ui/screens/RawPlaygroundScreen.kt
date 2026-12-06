@@ -148,7 +148,7 @@ fun RawPlaygroundScreen() {
                 ) {
                     Text(
                         text = method,
-                        color = palette.surface,
+                        color = palette.onAccent,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Black

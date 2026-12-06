@@ -198,7 +198,12 @@ fun ToolDetailScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -228,14 +233,18 @@ fun ToolDetailScreen(
                         color = palette.muted,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = tool.title,
                         color = palette.ink,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 1.2.sp
+                        letterSpacing = 1.2.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -262,7 +271,7 @@ fun ToolDetailScreen(
                     ) {
                         Text(
                             text = if (showRawJson) "VISUAL" else "JSON",
-                            color = if (showRawJson) palette.surface else palette.ink,
+                            color = if (showRawJson) palette.onAccent else palette.ink,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -499,7 +508,7 @@ fun ToolDetailScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.Send,
                             contentDescription = "Send",
-                            tint = palette.surface,
+                            tint = palette.onAccent,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -627,7 +636,7 @@ fun ToolDetailScreen(
                         ) {
                             Text(
                                 text = "RUN",
-                                color = palette.surface.takeIf { palette.isLight } ?: palette.ink,
+                                color = palette.onAccent,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = 2.sp
@@ -1320,7 +1329,7 @@ private fun NativeAudioPlayerCard(
                     Icon(
                         imageVector = if (isPlaying) Icons.Outlined.Stop else Icons.Outlined.PlayArrow,
                         contentDescription = "Play",
-                        tint = palette.surface
+                        tint = palette.onAccent
                     )
                 }
 

@@ -1,13 +1,20 @@
 package com.outliers.multitools.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,7 +42,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.HistoryToggleOff
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -50,11 +56,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +71,7 @@ import com.outliers.multitools.R
 import com.outliers.multitools.data.Division
 import com.outliers.multitools.data.ToolDefinition
 import com.outliers.multitools.ui.components.KineticTachometerStrip
+import com.outliers.multitools.ui.theme.AllEraPalettes
 import com.outliers.multitools.ui.theme.LocalEraPalette
 import com.outliers.multitools.ui.theme.tactileMangaClick
 import kotlin.math.abs
@@ -116,43 +126,52 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Image(
                     painter = painterResource(id = R.drawable.brand_crest),
                     contentDescription = "Multi Tools",
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(34.dp)
                         .border(1.dp, palette.rule)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "MULTI TOOLS",
-                            color = palette.ink,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 2.sp
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .background(palette.vermilion)
-                                .padding(horizontal = 4.dp, vertical = 1.dp)
-                        ) {
-                            Text(
-                                text = "東京萬",
-                                color = palette.bg.takeIf { !palette.isLight } ?: palette.surface,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                Spacer(modifier = Modifier.width(9.dp))
+                Text(
+                    text = "MULTI TOOLS",
+                    color = palette.ink,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.5.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .background(palette.vermilion)
+                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = "東京萬",
+                        color = palette.onAccent,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
-            // Right Minimal Actions: Search + Era Flip (05 / 17)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Right Minimal Actions: Search + Theme Index Button (0 -> 1 -> 2 -> 3)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -171,41 +190,16 @@ fun HomeScreen(
                     Icon(
                         imageVector = if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
                         contentDescription = "Search",
-                        tint = if (searchOpen) palette.surface else palette.ink,
+                        tint = if (searchOpen) palette.onAccent else palette.ink,
                         modifier = Modifier.size(18.dp)
                     )
                 }
 
-                Row(
-                    modifier = Modifier
-                        .height(38.dp)
-                        .tactileMangaClick(
-                            fillColor = palette.surface,
-                            borderColor = palette.rule,
-                            shadowColor = palette.hardShadow,
-                            accentCorner = palette.vermilion,
-                            cutDp = 7.dp,
-                            maxOffset = 2.dp,
-                            onClick = onToggleEra
-                        )
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.HistoryToggleOff,
-                        contentDescription = "Era",
-                        tint = palette.vermilion,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = "'${palette.eraCode}",
-                        color = palette.ink,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                }
+                ThemeCounterButton(
+                    themeIndex = palette.themeIndex,
+                    totalThemes = AllEraPalettes.size,
+                    onClick = onToggleEra
+                )
             }
         }
 
@@ -432,3 +426,111 @@ private fun StaggeredMangaToolCard(
         }
     }
 }
+
+@Composable
+private fun ThemeCounterButton(
+    themeIndex: Int,
+    totalThemes: Int,
+    onClick: () -> Unit
+) {
+    val palette = LocalEraPalette.current
+
+    Box(
+        modifier = Modifier
+            .width(60.dp)
+            .height(38.dp)
+            .tactileMangaClick(
+                fillColor = palette.surface,
+                borderColor = palette.rule,
+                shadowColor = palette.hardShadow,
+                accentCorner = palette.vermilion,
+                cutDp = 7.dp,
+                maxOffset = 2.dp,
+                onClick = onClick
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Canvas(modifier = Modifier.size(13.dp)) {
+                drawArc(
+                    color = palette.vermilion,
+                    startAngle = 90f,
+                    sweepAngle = 180f,
+                    useCenter = true
+                )
+                drawArc(
+                    color = palette.brass,
+                    startAngle = 270f,
+                    sweepAngle = 180f,
+                    useCenter = true
+                )
+                drawCircle(
+                    color = palette.ink,
+                    style = Stroke(width = 1.2.dp.toPx())
+                )
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            AnimatedContent(
+                targetState = themeIndex,
+                transitionSpec = {
+                    (slideInVertically(tween(180)) { h -> h } + fadeIn(tween(150)))
+                        .togetherWith(
+                            slideOutVertically(tween(150)) { h -> -h } + fadeOut(tween(120))
+                        )
+                },
+                label = "themeDigit"
+            ) { digit ->
+                Box(
+                    modifier = Modifier.width(14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "$digit",
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TextStyle(
+                            color = palette.ink,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 15.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            textAlign = TextAlign.Center,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        )
+                    )
+                }
+            }
+        }
+
+        // Subtle 4-theme position ticks along the bottom inner edge
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            for (i in 0 until totalThemes) {
+                val tickW by animateDpAsState(
+                    targetValue = if (i == themeIndex) 7.dp else 3.dp,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "themeTick"
+                )
+                Box(
+                    modifier = Modifier
+                        .width(tickW)
+                        .height(2.dp)
+                        .background(if (i == themeIndex) palette.vermilion else palette.rule)
+                )
+            }
+        }
+    }
+}
+

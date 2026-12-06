@@ -32,6 +32,7 @@ import com.outliers.multitools.ui.components.TimeLeapIrisOverlay
 import com.outliers.multitools.ui.screens.HomeScreen
 import com.outliers.multitools.ui.screens.RawPlaygroundScreen
 import com.outliers.multitools.ui.screens.ToolDetailScreen
+import com.outliers.multitools.ui.theme.AllEraPalettes
 import com.outliers.multitools.ui.theme.MultiToolsTheme
 
 class MainActivity : ComponentActivity() {
@@ -42,10 +43,11 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent {
-            var isPaper2017 by rememberSaveable { mutableStateOf(false) }
+            var themeIndex by rememberSaveable { mutableIntStateOf(0) }
+            val currentPalette = AllEraPalettes[themeIndex.mod(AllEraPalettes.size)]
 
-            LaunchedEffect(isPaper2017) {
-                if (isPaper2017) {
+            LaunchedEffect(currentPalette.isLight) {
+                if (currentPalette.isLight) {
                     enableEdgeToEdge(
                         statusBarStyle = SystemBarStyle.light(
                             android.graphics.Color.TRANSPARENT,
@@ -65,8 +67,10 @@ class MainActivity : ComponentActivity() {
             }
 
             MultiToolsRoot(
-                isPaper2017 = isPaper2017,
-                onFlipEra = { isPaper2017 = !isPaper2017 }
+                themeIndex = themeIndex,
+                onCycleTheme = {
+                    themeIndex = (themeIndex + 1) % AllEraPalettes.size
+                }
             )
         }
     }
@@ -74,8 +78,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun MultiToolsRoot(
-    isPaper2017: Boolean,
-    onFlipEra: () -> Unit
+    themeIndex: Int,
+    onCycleTheme: () -> Unit
 ) {
     var splashDone by rememberSaveable { mutableStateOf(false) }
     var leapCounter by remember { mutableIntStateOf(0) }
@@ -86,7 +90,7 @@ private fun MultiToolsRoot(
         activeToolId?.let { id -> ToolsRepository.tools.find { it.id == id } }
     }
 
-    MultiToolsTheme(isPaper2017 = isPaper2017) {
+    MultiToolsTheme(themeIndex = themeIndex) {
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = activeTool,
@@ -128,7 +132,7 @@ private fun MultiToolsRoot(
                         onSelectTool = { activeToolId = it.id },
                         onToggleEra = {
                             leapCounter += 1
-                            onFlipEra()
+                            onCycleTheme()
                         },
                         rawPlaygroundContent = {
                             RawPlaygroundScreen()
@@ -139,7 +143,7 @@ private fun MultiToolsRoot(
 
             TimeLeapIrisOverlay(
                 triggerCount = leapCounter,
-                isPaperTarget = isPaper2017
+                themeIndex = themeIndex
             )
 
             if (!splashDone) {
