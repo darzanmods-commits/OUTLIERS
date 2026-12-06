@@ -129,6 +129,31 @@ object AppUpdateManager {
         return "https://github.com/$GITHUB_OWNER/$GITHUB_REPO/releases/tag/$tag"
     }
 
+    fun getPersistedLockIfAny(context: Context): UpdateGateState.UpdateRequired? {
+        val localVersion = normalizeVersion(BuildConfig.VERSION_NAME)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedVersion = prefs.getString(KEY_LOCKED_VERSION, null)
+        val savedTag = prefs.getString(KEY_LOCKED_TAG, null)
+        if (!savedVersion.isNullOrBlank() && !savedTag.isNullOrBlank() &&
+            compareVersions(savedVersion, localVersion) > 0
+        ) {
+            return UpdateGateState.UpdateRequired(
+                ReleaseUpdateInfo(
+                    latestVersion = savedVersion,
+                    latestTag = savedTag,
+                    currentVersion = localVersion,
+                    apkDownloadUrl = prefs.getString(KEY_LOCKED_APK_URL, null)
+                        ?: buildDeterministicApkUrl(savedTag),
+                    releasePageUrl = prefs.getString(KEY_LOCKED_PAGE_URL, null)
+                        ?: buildReleasePageUrl(savedTag),
+                    releaseNotes = prefs.getString(KEY_LOCKED_NOTES, "").orEmpty(),
+                    apkSizeBytes = prefs.getLong(KEY_LOCKED_SIZE, 0L)
+                )
+            )
+        }
+        return null
+    }
+
     suspend fun checkForUpdate(context: Context): UpdateGateState = withContext(Dispatchers.IO) {
         val localVersion = normalizeVersion(BuildConfig.VERSION_NAME)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

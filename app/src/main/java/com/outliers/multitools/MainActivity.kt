@@ -46,10 +46,7 @@ import com.outliers.multitools.network.UpdateGateState
 import com.outliers.multitools.ui.components.DEV_BANNER_VIDEO_URL
 import com.outliers.multitools.ui.components.DEV_PROFILE_IMAGE_URL
 import com.outliers.multitools.ui.components.DeveloperProfileModal
-import com.outliers.multitools.ui.components.IgnitionSplashOverlay
 import com.outliers.multitools.ui.components.MandatoryUpdateScreen
-import com.outliers.multitools.ui.components.VersionCheckFailedGate
-import com.outliers.multitools.ui.components.VersionCheckingOverlay
 import com.outliers.multitools.ui.screens.HomeScreen
 import com.outliers.multitools.ui.screens.ToolDetailScreen
 import com.outliers.multitools.ui.theme.MultiToolsTheme
@@ -75,28 +72,27 @@ private fun MultiToolsRoot() {
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
-    var splashDone by rememberSaveable { mutableStateOf(false) }
     var selectedDivision by rememberSaveable { mutableStateOf(Division.ALL) }
     var activeToolId by rememberSaveable { mutableStateOf<String?>(null) }
     var devModalOpen by rememberSaveable { mutableStateOf(false) }
 
-    var updateGateState by remember { mutableStateOf<UpdateGateState>(UpdateGateState.Checking) }
+    // Instant startup: immediately lock if a newer version was already detected, else open directly
+    var updateGateState by remember {
+        mutableStateOf<UpdateGateState>(
+            AppUpdateManager.getPersistedLockIfAny(context) ?: UpdateGateState.UpToDate
+        )
+    }
     var manualCheckNonce by remember { mutableIntStateOf(0) }
 
-    // Initial & manual mandatory version check
+    // Immediate non-blocking check on startup & manual recheck
     LaunchedEffect(manualCheckNonce) {
-        if (updateGateState !is UpdateGateState.UpToDate) {
-            updateGateState = UpdateGateState.Checking
-        }
         val result = AppUpdateManager.checkForUpdate(context)
-        if (updateGateState is UpdateGateState.UpToDate && result is UpdateGateState.CheckFailed) {
-            // Keep already-verified session active on transient background blip unless an update was found
-        } else {
+        if (result is UpdateGateState.UpdateRequired || result is UpdateGateState.UpToDate) {
             updateGateState = result
         }
     }
 
-    // Periodic background check while app remains open so newly published releases immediately lock & notify
+    // Periodic background check while app remains open
     LaunchedEffect(Unit) {
         while (true) {
             delay(4 * 60_000L)
@@ -107,15 +103,13 @@ private fun MultiToolsRoot() {
         }
     }
 
-    // Re-check every time the user brings Multi Tools back to the foreground
+    // Re-check every time Multi Tools returns to foreground
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 scope.launch {
                     val result = AppUpdateManager.checkForUpdate(context)
                     if (result is UpdateGateState.UpdateRequired || result is UpdateGateState.UpToDate) {
-                        updateGateState = result
-                    } else if (updateGateState !is UpdateGateState.UpToDate) {
                         updateGateState = result
                     }
                 }
@@ -127,7 +121,7 @@ private fun MultiToolsRoot() {
         }
     }
 
-    // Pre-cache Ravvion banner MP4 & profile PNG silently in the background once version is verified
+    // Pre-cache Ravvion banner MP4 & profile PNG silently in the background
     LaunchedEffect(updateGateState is UpdateGateState.UpToDate) {
         if (updateGateState is UpdateGateState.UpToDate) {
             launch { MultiToolsGateway.getOrCacheVideo(context, DEV_BANNER_VIDEO_URL) }
@@ -169,7 +163,17 @@ private fun MultiToolsRoot() {
             )
 
             when (val gate = updateGateState) {
-                is UpdateGateState.UpToDate -> {
+                is UpdateGateState.UpdateRequired -> {
+                    LaunchedEffect(gate.info.latestTag) {
+                        devModalOpen = false
+                    }
+                    MandatoryUpdateScreen(
+                        info = gate.info,
+                        onRecheck = { manualCheckNonce++ }
+                    )
+                }
+
+                else -> {
                     AnimatedContent(
                         targetState = activeTool,
                         transitionSpec = {
@@ -218,35 +222,6 @@ private fun MultiToolsRoot() {
                         onDismiss = { devModalOpen = false }
                     )
                 }
-
-                is UpdateGateState.Checking -> {
-                    if (splashDone) {
-                        VersionCheckingOverlay()
-                    }
-                }
-
-                is UpdateGateState.CheckFailed -> {
-                    if (splashDone) {
-                        VersionCheckFailedGate(
-                            message = gate.message,
-                            onRetry = { manualCheckNonce++ }
-                        )
-                    }
-                }
-
-                is UpdateGateState.UpdateRequired -> {
-                    LaunchedEffect(gate.info.latestTag) {
-                        devModalOpen = false
-                    }
-                    MandatoryUpdateScreen(
-                        info = gate.info,
-                        onRecheck = { manualCheckNonce++ }
-                    )
-                }
-            }
-
-            if (!splashDone) {
-                IgnitionSplashOverlay(onFinished = { splashDone = true })
             }
         }
     }
