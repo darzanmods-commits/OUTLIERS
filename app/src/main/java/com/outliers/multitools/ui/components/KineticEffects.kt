@@ -71,7 +71,6 @@ import kotlin.math.sin
 fun KineticTachometerStrip(
     scrollEnergy: Float,
     divisionKanji: String,
-    divisionIndexLabel: String,
     toolCount: Int,
     modifier: Modifier = Modifier
 ) {
@@ -169,22 +168,13 @@ fun KineticTachometerStrip(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Column {
-                Text(
-                    text = divisionIndexLabel,
-                    color = palette.muted,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.5.sp
-                )
-                Text(
-                    text = "$toolCount TOOLS",
-                    color = palette.ink,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp
-                )
-            }
+            Text(
+                text = "$toolCount TOOLS",
+                color = palette.ink,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.sp
+            )
         }
 
         // Right: Kinetic Speed-Lines + Bold Kanji Seal

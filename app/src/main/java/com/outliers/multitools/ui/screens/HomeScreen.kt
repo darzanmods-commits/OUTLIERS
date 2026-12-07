@@ -320,7 +320,6 @@ fun HomeScreen(
                 KineticTachometerStrip(
                     scrollEnergy = scrollEnergy,
                     divisionKanji = "${selectedDivision.kanji}隊",
-                    divisionIndexLabel = "DIV // ${selectedDivision.code}",
                     toolCount = filteredTools.size
                 )
             }
@@ -396,18 +395,10 @@ private fun StaggeredMangaToolCard(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
+            Box(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                contentAlignment = Alignment.CenterEnd
             ) {
-                Text(
-                    text = tool.indexNum,
-                    color = palette.muted,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
                 Icon(
                     imageVector = tool.icon,
                     contentDescription = tool.title,

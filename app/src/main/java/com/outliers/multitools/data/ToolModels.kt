@@ -23,16 +23,15 @@ import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class Division(
-    val code: String,
     val kanji: String,
     val shortTitle: String
 ) {
-    ALL("00", "総長", "ALL"),
-    AI("01", "壱番", "AI"),
-    MEDIA("02", "弐番", "MEDIA"),
-    VISUAL("03", "参番", "VISUAL"),
-    CODE("04", "肆番", "CODE"),
-    RECON("05", "伍番", "RECON")
+    ALL("総長", "ALL"),
+    AI("壱番", "AI"),
+    MEDIA("弐番", "MEDIA"),
+    VISUAL("参番", "VISUAL"),
+    CODE("肆番", "CODE"),
+    RECON("伍番", "RECON")
 }
 
 enum class OutputKind {
@@ -77,7 +76,6 @@ data class QuickPreset(
 
 data class ToolDefinition(
     val id: String,
-    val indexNum: String,
     val kanji: String,
     val division: Division,
     val title: String,
@@ -95,7 +93,6 @@ object ToolsRepository {
         // ==================== 01 AI ====================
         ToolDefinition(
             id = "ai_chat",
-            indexNum = "01",
             kanji = "智",
             division = Division.AI,
             title = "AI CHAT",
@@ -122,7 +119,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "ai_art",
-            indexNum = "02",
             kanji = "絵",
             division = Division.AI,
             title = "ART FORGE",
@@ -153,7 +149,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "code_sensei",
-            indexNum = "03",
             kanji = "解",
             division = Division.AI,
             title = "CODE AI",
@@ -184,7 +179,6 @@ object ToolsRepository {
         // ==================== 02 MEDIA ====================
         ToolDefinition(
             id = "yt_stream",
-            indexNum = "04",
             kanji = "音",
             division = Division.MEDIA,
             title = "YT STREAM",
@@ -212,7 +206,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "social_dl",
-            indexNum = "05",
             kanji = "影",
             division = Division.MEDIA,
             title = "SOCIAL DL",
@@ -241,7 +234,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "voice_tts",
-            indexNum = "06",
             kanji = "声",
             division = Division.MEDIA,
             title = "VOICE TTS",
@@ -275,7 +267,6 @@ object ToolsRepository {
         // ==================== 03 VISUAL ====================
         ToolDefinition(
             id = "logo_forge",
-            indexNum = "07",
             kanji = "旗",
             division = Division.VISUAL,
             title = "LOGO 24X",
@@ -300,7 +291,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "card_lab",
-            indexNum = "08",
             kanji = "札",
             division = Division.VISUAL,
             title = "CARD LAB",
@@ -330,7 +320,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "qr_web",
-            indexNum = "09",
             kanji = "印",
             division = Division.VISUAL,
             title = "QR & WEB",
@@ -352,7 +341,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "emoji_mix",
-            indexNum = "10",
             kanji = "合",
             division = Division.VISUAL,
             title = "EMOJI MIX",
@@ -376,7 +364,6 @@ object ToolsRepository {
         // ==================== 04 CODE ====================
         ToolDefinition(
             id = "compiler",
-            indexNum = "11",
             kanji = "機",
             division = Division.CODE,
             title = "COMPILER",
@@ -397,17 +384,16 @@ object ToolsRepository {
                     "CODE",
                     "Source code...",
                     multiline = true,
-                    defaultValue = "const units = ['Div-1', 'Div-2', 'Div-3'];\nconsole.log(units.join(' // '));"
+                    defaultValue = "const numbers = [2, 4, 8, 16];\nconsole.log('Total:', numbers.reduce((a, b) => a + b, 0));"
                 )
             ),
             presets = listOf(
-                QuickPreset("JS Sample", mapOf("code" to "const units = ['Div-1', 'Div-2', 'Div-3'];\nconsole.log(units.join(' // '));")),
+                QuickPreset("JS Sample", mapOf("code" to "const numbers = [2, 4, 8, 16];\nconsole.log('Total:', numbers.reduce((a, b) => a + b, 0));")),
                 QuickPreset("Py Sample", mapOf("code" to "for y in [2005, 2017]:\n    print(f'Timeline: {y}')"))
             )
         ),
         ToolDefinition(
             id = "obfuscator",
-            indexNum = "12",
             kanji = "盾",
             division = Division.CODE,
             title = "OBFUSCATE",
@@ -435,7 +421,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "font_styler",
-            indexNum = "13",
             kanji = "字",
             division = Division.CODE,
             title = "35 FONTS",
@@ -456,7 +441,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "translator",
-            indexNum = "14",
             kanji = "訳",
             division = Division.CODE,
             title = "TRANSLATE",
@@ -487,7 +471,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "short_url",
-            indexNum = "15",
             kanji = "網",
             division = Division.CODE,
             title = "NET LINK",
@@ -512,7 +495,6 @@ object ToolsRepository {
         // ==================== 05 RECON ====================
         ToolDefinition(
             id = "stalker",
-            indexNum = "16",
             kanji = "諜",
             division = Division.RECON,
             title = "STALKER",
@@ -535,7 +517,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "manga_hub",
-            indexNum = "17",
             kanji = "漫",
             division = Division.RECON,
             title = "MANGA & YT",
@@ -558,7 +539,6 @@ object ToolsRepository {
         ),
         ToolDefinition(
             id = "weather_live",
-            indexNum = "18",
             kanji = "気",
             division = Division.RECON,
             title = "RADAR LIVE",
